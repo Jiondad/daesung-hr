@@ -10,8 +10,13 @@ function reset() {
   token = '';
   workspace.replaceChildren();
   get('menu').replaceChildren();
-  get('login').hidden = false;
+  get('login').hidden = true;
+  get('activate').hidden = true;
   get('credentials').reset();
+  get('activationForm').reset();
+  get('accountButton').setAttribute('aria-expanded','false');
+  get('accountButton').setAttribute('aria-label','마이페이지 로그인');
+  get('accountButton').title='마이페이지 로그인';
 }
 window.addEventListener('pagehide', reset);
 async function request(path, options = {}) {
@@ -114,24 +119,3 @@ async function ledger(){
     [e.employee_no,e.name,e.hire_date,fiscalReference(e.hire_date,Number(today.slice(0,4))).toLocaleString('ko-KR',{maximumFractionDigits:3}),e.as_of??'미등록',e.opening??'—',e.movement??'—',e.balance??'—'].forEach(v=>add(row,'td',String(v)));
   }
 }
-get('credentials').onsubmit=async event=>{
-  event.preventDefault();const form=event.target;
-  const email=form.email.value.trim(),password=form.password.value;
-  reset();get('message').textContent='';
-  try{
-    const session=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})});
-    token=session.access_token;
-    expiry=setTimeout(()=>{reset();get('message').textContent='세션이 만료되었습니다.';},session.expires_in*1000);
-    const roles=await list('user_roles','select=role&enabled=eq.true&user_id=eq.'+session.user.id);
-    const [self]=await list('employees','select=name,employee_no&auth_user_id=eq.'+session.user.id);
-    if(roles.length!==1||!self)throw Error('인사 계정 연결이 필요합니다.');
-    get('login').hidden=true;
-    const home=()=>add(panel('마이홈'),'p',self.name+' · '+self.employee_no);
-    const menu=get('menu');button(menu,'마이홈',home);
-    button(menu,"근태 · 제증명 결재",documents);
-    button(menu,"급여명세서",payroll);
-    if(['admin','super_admin'].includes(roles[0].role)){button(menu,'임직원마스터',master);button(menu,'연차관리대장',ledger);}
-    button(menu,'로그아웃',async()=>{try{await request('/auth/v1/logout?scope=local',{method:'POST'});}finally{reset();}});
-    home();
-  }catch(e){reset();get('message').textContent=e.message;}
-};
