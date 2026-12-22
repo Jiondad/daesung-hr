@@ -1,0 +1,75 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Home mobile layout test</title>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/home-mobile.css">
+</head><body><header><div class="brand"><i class="mark"></i><strong>대성스틸</strong><span>임직원 마이홈</span><button class="account-control" type="button"><span class="account-glyph"></span></button></div></header>
+<div class="layout" id="portalLayout"><aside><nav><button class="active">마이홈</button><button>연차현황</button><button>근태현황</button><button>근태신청</button><button>전자결재함</button></nav></aside><main><p id="message"></p><div id="workspace"></div></main></div>
+<script>
+const conf=new URLSearchParams(location.search),child=conf.has('child');
+const portalSession={name:'테스트 사원',employee_no:'000000',role:'super_admin'};
+const todaySeoul=()=> '2026-12-22';
+const get=id=>document.getElementById(id);
+function add(p,t,v){const e=document.createElement(t);e.textContent=v||'';p.append(e);return e;}
+function panel(title){const w=get('workspace');w.replaceChildren();const p=add(w,'section');p.className='module';add(p,'h1',title);return p;}
+function button(p,t,fn){const e=add(p,'button',t);e.type='button';e.onclick=fn;return e;}
+const leaveValue=n=>n==null?'미등록':n+'일';
+let clicked=[];
+function portalNavigate(id,opt){clicked.push(id);}
+async function rpc(n){
+  if(conf.has('fail'))throw Error('synthetic response failure');
+  if(n==='hr_my_leave')return [{opening:25,balance:10}];
+  if(n==='hr_portal_documents')return [{is_owner:true,category:'근태',kind:'연차휴가',status:'진행',work_dates:['2026-12-23'],can_decide:true}];
+  if(n==='hr_notices')return [{id:'notice',title:'테스트 공지',published_at:'2026-12-22',is_read:false}];
+  return [];
+}
+function assert(x,s){if(!x)throw Error(s);}
+</script><script src="../portal/dashboard.js"></script>
+<script>
+async function testChild(){
+  await portalHome();
+  await document.fonts.ready;
+  const requested=Number(conf.get('width'));
+  assert(innerWidth===requested,'width '+innerWidth+' != '+requested);
+  const overview=document.querySelector('.home-overview'),cards=[...document.querySelectorAll('.home-card')];
+  assert(cards.length===3,'three cards');
+  const bounds=cards.map(c=>c.getBoundingClientRect());
+  if(requested<=640){
+    assert(cards.every(c=>getComputedStyle(c).display==='grid'),'mobile horizontal grid missing');
+    assert(bounds.every(b=>b.height<=122&&b.height>=56),'mobile height '+bounds.map(b=>b.height).join(','));
+    assert(overview.getBoundingClientRect().height<=380,'overview too tall');
+    if(requested>=360)assert(overview.getBoundingClientRect().bottom<=500,'all cards should fit near initial viewport');
+    assert(bounds.every(b=>b.right<=innerWidth+1&&b.left>=0),'card exceeds viewport');
+    for(let i=0;i<cards.length;i++){
+      const c=cards[i],top=c.querySelector('.home-card-top').getBoundingClientRect(),detail=c.querySelector('.home-card-details').getBoundingClientRect(),state=c.querySelector('.home-card-state').getBoundingClientRect();
+      assert(top.right<=detail.left+1,'not left/right');
+      assert(state.bottom<=bounds[i].bottom+1,'status clipping');
+      for(const e of c.querySelectorAll('.home-card-top,.home-card-heading,.home-card-metric,.home-card-details,.home-card-row,.home-card-state')){
+        assert(e.scrollWidth<=e.clientWidth+2,'horizontal clipping '+e.className+' at '+requested+'px');
+      }
+    }
+  }else{
+    assert(cards.every(c=>getComputedStyle(c).display==='flex'),'desktop flex changed');
+    assert(bounds.every(b=>b.height>=205),'desktop card height altered');
+    assert(Math.abs(bounds[0].top-bounds[2].top)<2,'desktop three-column layout changed');
+  }
+  if(!conf.has('fail'))assert(cards[0].textContent.includes('10일')&&cards[0].textContent.includes('25일')&&cards[1].textContent.includes('ERP 출퇴근 실적 연계 대기')&&cards[2].textContent.includes('결재'),'metrics/labels missing');
+  else assert(cards.every(c=>c.textContent.includes('조회 실패')),'failure state missing');
+  for(const c of cards)c.click();
+  assert(clicked.join(',')==='leave,attendance,inbox','whole card navigation');
+  assert(document.querySelector('.home-work-grid'),'work lists missing');
+  document.body.dataset.homeTest='PASS';document.body.dataset.measures=requested+'px: '+bounds.map(b=>Math.round(b.height)).join('/')+'px, total '+Math.round(overview.getBoundingClientRect().height)+'px';
+}
+if(child){testChild().catch(e=>{document.body.dataset.homeTest='FAIL';document.body.dataset.testError=e.message;});}
+else{
+  document.body.replaceChildren();
+  const cases=[[320,false],[360,false],[390,false],[430,false],[600,false],[390,true],[1200,false]];
+  const frames=cases.map(([w,fail])=>{const f=document.createElement('iframe');f.style.cssText='display:block;border:0;width:'+w+'px;height:800px';f.src='?child=1&width='+w+(fail?'&fail=1':'');document.body.append(f);return f;});
+  const start=Date.now();
+  function poll(){
+    const states=frames.map(f=>f.contentDocument?.body?.dataset.homeTest);
+    if(states.includes('FAIL')){const i=states.indexOf('FAIL');document.body.dataset.homeTest='FAIL';document.body.dataset.testError=cases[i]+': '+frames[i].contentDocument.body.dataset.testError;return;}
+    if(states.every(s=>s==='PASS')){document.body.dataset.homeTest='PASS';document.body.dataset.measures=frames.map(f=>f.contentDocument.body.dataset.measures).join(' | ');return;}
+    if(Date.now()-start>7000){document.body.dataset.homeTest='FAIL';document.body.dataset.testError='timeout '+states.join(',');return;}
+    setTimeout(poll,50);
+  }
+  poll();
+}
+</script></body></html>
