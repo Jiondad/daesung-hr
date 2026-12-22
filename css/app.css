@@ -18,3 +18,114 @@
 
 /* Attendance period and reason */
 .range-info{grid-column:1/-1;display:grid;gap:6px;margin:10px 0;color:var(--ink)}.range-info small{font-size:12px;color:var(--muted)}.date-options{display:flex;flex-wrap:wrap;gap:7px;padding:7px 0}.date-options label{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;background:#f4f6f7;border:1px solid var(--line);border-radius:5px;margin:0}.date-options input{width:auto;min-width:0;margin:0;accent-color:var(--teal)}.attendance-reason{grid-column:1/-1;display:grid;gap:5px;margin:10px 0}.attendance-reason textarea{width:100%;min-height:88px;border:1px solid var(--line);border-radius:5px;padding:9px;resize:vertical;font:inherit;background:#fff}
+
+/* Compact login and attendance forms */
+#login,#change,#activate{
+  width:min(100%,380px);
+  margin:24px auto 12px;
+  padding:18px 20px;
+}
+#activate{width:min(100%,460px)}
+#login h1,#change h1,#activate h1{font-size:19px;line-height:1.35}
+#login form,#change form,#activate form{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:9px;
+  margin-top:15px;
+}
+#login form>label,#change form>label,#activate form>label{
+  display:grid;
+  grid-template-columns:76px minmax(0,1fr);
+  align-items:center;
+  gap:8px;
+  margin:0;
+  font-size:12px;
+}
+#activate form{grid-template-columns:1fr 1fr;column-gap:8px}
+#activate form>label{grid-column:1/-1;grid-template-columns:126px minmax(0,1fr)}
+#login form>button,#change form>button,#activate form>button{
+  justify-self:end;
+  width:auto;
+  min-width:82px;
+  margin:2px 0 0;
+}
+#activate form>button:first-of-type{justify-self:end}
+#activate form>button:last-of-type{justify-self:start}
+#login input,#change input,#activate input,#apply input:not([type="checkbox"]),#apply select,
+.documents-module .attendance-form input:not([type="checkbox"]),.documents-module .attendance-form select{
+  height:29px;min-height:29px;padding:0 8px;font-size:13px;border-radius:4px;
+}
+#login form>button,#change form>button,#activate form>button,#apply .actions button,
+.documents-module .attendance-form>button,.documents-module td button{
+  min-height:29px;height:29px;padding:3px 12px;font-size:12px;line-height:20px;border-radius:4px;
+}
+#apply{max-width:860px;padding:14px 16px}
+#apply h2{font-size:16px;padding-bottom:8px;margin-bottom:10px}
+#apply .fields{
+  grid-template-columns:minmax(0,150px) minmax(0,150px) minmax(0,220px);
+  gap:8px;
+  align-items:end;
+}
+#apply .fields label,.documents-module .attendance-form>label{
+  display:grid;
+  gap:3px;
+  margin:0;
+  min-width:0;
+}
+#apply .range-info,.documents-module .range-info{
+  display:flex;align-items:center;flex-wrap:wrap;
+  gap:6px 12px;
+  margin:8px 0 0;
+  font-size:12px;
+}
+#apply .range-info small,.documents-module .range-info small{font-size:11px}
+#apply .date-options,.documents-module .date-options{
+  flex-basis:100%;gap:4px;padding:3px 0;
+}
+#apply .date-options label,.documents-module .date-options label{
+  display:inline-flex;align-items:center;gap:5px;min-height:25px;
+  font-size:12px;padding:3px 6px;margin:0;border-radius:3px;
+}
+#apply .date-options input,.documents-module .date-options input{
+  width:13px;height:13px;min-height:13px;padding:0;margin:0;
+}
+#apply .attendance-reason,.documents-module .attendance-reason{
+  display:grid;gap:4px;
+  margin:8px 0;
+  max-width:100%;
+}
+#apply .attendance-reason textarea,.documents-module .attendance-reason textarea{
+  height:62px;min-height:62px;padding:6px 8px;font-size:13px;line-height:1.5;
+}
+#apply h3{margin:10px 0 5px;font-size:13px}
+#apply #steps{font-size:12px;padding:7px 9px;margin-bottom:9px}
+#apply .actions{padding-top:9px;gap:6px}
+.documents-module{padding:14px 16px}
+.documents-module>h1{font-size:19px}
+.documents-module .attendance-form{
+  max-width:860px;gap:8px;
+  margin-top:12px;
+  grid-template-columns:minmax(0,135px) minmax(0,170px) minmax(0,150px) minmax(0,150px);
+  align-items:end;
+}
+.documents-module .attendance-form .attendance-reason{margin:0}
+.documents-module .attendance-form .range-info{margin:0}
+.documents-module .attendance-form>button{grid-column:1/-1;justify-self:end;margin:0;min-width:72px}
+.documents-module .scrollTable{margin:10px 0 0}
+.documents-module th,.documents-module td{padding:6px 8px}
+.documents-module td button{margin:2px 4px 2px 0}
+@media(max-width:720px){
+  .documents-module .attendance-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #apply .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #apply .fields label:last-child{grid-column:1/-1;max-width:300px}
+}
+@media(max-width:480px){
+  #login,#change,#activate{padding:14px 16px;margin-top:16px}
+  #login form>label,#change form>label{grid-template-columns:68px minmax(0,1fr)}
+  #activate form>label{grid-template-columns:108px minmax(0,1fr)}
+  #login input,#change input,#activate input,#apply input:not([type="checkbox"]),#apply select,
+  .documents-module .attendance-form input:not([type="checkbox"]),.documents-module .attendance-form select{height:36px;min-height:36px}
+  #login form>button,#change form>button,#activate form>button,#apply .actions button,
+  .documents-module .attendance-form>button,.documents-module td button{height:36px;min-height:36px;line-height:27px}
+  #apply,.documents-module{padding:12px}
+}
