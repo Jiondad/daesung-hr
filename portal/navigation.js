@@ -35,14 +35,14 @@ function statTiles(p,items){
 const leaveValue=value=>value==null?'미등록':Number(value).toLocaleString('ko-KR',{maximumFractionDigits:2})+'일';
 async function personalLeave(){
   const p=panel('연차현황');
-  const [l]=await rpc('hr_my_leave');
-  statTiles(p,[['기초연차',leaveValue(l?.opening)],['이후 변동',leaveValue(l?.movement)],['잔여연차',leaveValue(l?.balance)]]);
+  const [l]=await rpc('hr_leave_usage_summary',{p_all:false});
+  statTiles(p,[['기초연차',leaveValue(l?.opening)],['사용연차',leaveValue(l?.used)],['잔여연차',leaveValue(l?.balance)]]);
   if(!l?.as_of){add(p,'p','기초연차가 등록되지 않았습니다.');return;}
-  add(p,'p','기초잔액 기준일 '+l.as_of+' · '+todaySeoul()+' 현재');
+  add(p,'p','기초잔액 기준일 '+l.as_of+' · '+todaySeoul()+' 현재 · 사용연차는 취소·복원 차감 후 일수');
   const events=await list('leave_events','select=effective_date,event_type,days,reason&employee_id=eq.'+portalSession.id+'&effective_date=gt.'+l.as_of+'&order=effective_date.desc');
   const t=table(p,['일자','변동','일수','사유']);
   const labels={use:'사용',reversal:'복원',grant:'부여',expiry:'소멸',adjustment:'조정'};
-  for(const e of events){const r=t.insertRow();[e.effective_date+(e.effective_date>todaySeoul()?' (예정)':''),labels[e.event_type]||e.event_type,String(e.days),e.reason||'—'].forEach(v=>add(r,'td',v));}
+  for(const e of events){const r=t.insertRow();[e.effective_date+(e.effective_date>todaySeoul()?' (예정)':''),labels[e.event_type]||e.event_type,e.event_type==='use'?String(Math.abs(Number(e.days))):String(e.days),e.reason||'—'].forEach(v=>add(r,'td',v));}
   if(!events.length)add(p,'p','등록된 연차 변동 내역이 없습니다.');
 }
 async function monthlyAttendance(){
