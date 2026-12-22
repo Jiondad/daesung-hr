@@ -9,7 +9,6 @@ function openLogin(){
 }
 get('accountButton').onclick=()=>{
   if(token){if(confirm('로그아웃하시겠습니까?'))logout();return;}
-  if(!get('login').hidden||!get('activate').hidden){reset();return;}
   openLogin();
 };
 async function logout(){
@@ -17,7 +16,8 @@ async function logout(){
   finally{reset();openLogin();}
 }
 get('cancelActivation').onclick=()=>{get('activationForm').reset();openLogin();};
-if(location.hash==='#login')openLogin();
+// Every unauthenticated entry opens the login form, with or without a hash.
+openLogin();
 get('credentials').elements.remember.onchange=event=>{if(!event.target.checked)try{localStorage.removeItem('hr.rememberedEmployee');}catch{}};
 window.addEventListener('pageshow',event=>{if(event.persisted){reset();openLogin();}});
 async function signIn(employee_no,password){
@@ -33,6 +33,11 @@ async function signIn(employee_no,password){
     get('accountButton').setAttribute('aria-label','마이페이지 로그아웃');get('accountButton').title='마이페이지 로그아웃';
     portalSession={...self,authId:session.user.id,role:roles[0].role};
     mountPortalMenu();
+    get('login').hidden=true;
+    get('activate').hidden=true;
+    get('portalSidebar').hidden=false;
+    get('portalLayout').classList.remove('signed-out');
+    get('accountButton').setAttribute('aria-expanded','false');
     try{await portalNavigate('home');}catch(e){get('message').textContent='마이홈 자료를 조회하지 못했습니다. 메뉴를 다시 선택하세요.';}
   }catch(e){reset();openLogin();get('message').textContent='사번과 비밀번호 또는 계정 활성화 상태를 확인하세요.';}
 }
@@ -47,7 +52,8 @@ get('credentials').onsubmit=async event=>{
     get('activate').hidden=false;get('activationForm').elements.activation_code.focus();
     get('message').textContent='';return;
   }
-  await signIn(employee_no,password);
+  const submit=form.querySelector('button');submit.disabled=true;
+  try{await signIn(employee_no,password);}finally{submit.disabled=false;}
 };
 get('activationForm').onsubmit=async event=>{
   event.preventDefault();
