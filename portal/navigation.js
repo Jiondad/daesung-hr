@@ -4,7 +4,7 @@ const commonPortalMenus=[
  ['home','마이홈',portalHome],['leave','연차현황',personalLeave],['attendance','근태현황',monthlyAttendance],
  ['apply','근태신청',attendanceApply],['inbox','전자결재함',approvalInbox],['plan','사용촉진·계획',leavePlans],
  ['pay','급여명세서',payroll],['cert','제증명서',certificateApply],['news','인사공지',notices],
- ['alerts','알림센터',alerts],['settings','개인설정',personalSettings]
+ ['settings','개인설정',personalSettings]
 ];
 const adminPortalMenus=[['staff','임직원마스터',master],['ledger','연차관리대장',ledger],['pay-rates','급여산출기준',payRateSettings]];
 const portalIsAdmin=()=>['admin','super_admin'].includes(portalSession?.role);
@@ -33,18 +33,6 @@ function statTiles(p,items){
   for(const [label,value] of items){const tile=add(host,'div');add(tile,'small',label);add(tile,'b',value);}
 }
 const leaveValue=value=>value==null?'미등록':Number(value).toLocaleString('ko-KR',{maximumFractionDigits:2})+'일';
-async function personalLeave(){
-  const p=panel('연차현황');
-  const [l]=await rpc('hr_leave_usage_summary',{p_all:false});
-  statTiles(p,[['기초연차',leaveValue(l?.opening)],['사용연차',leaveValue(l?.used)],['잔여연차',leaveValue(l?.balance)]]);
-  if(!l?.as_of){add(p,'p','기초연차가 등록되지 않았습니다.');return;}
-  add(p,'p','기초잔액 기준일 '+l.as_of+' · '+todaySeoul()+' 현재 · 사용연차는 취소·복원 차감 후 일수');
-  const events=await list('leave_events','select=effective_date,event_type,days,reason&employee_id=eq.'+portalSession.id+'&effective_date=gt.'+l.as_of+'&order=effective_date.desc');
-  const t=table(p,['일자','변동','일수','사유']);
-  const labels={use:'사용',reversal:'복원',grant:'부여',expiry:'소멸',adjustment:'조정'};
-  for(const e of events){const r=t.insertRow();[e.effective_date+(e.effective_date>todaySeoul()?' (예정)':''),labels[e.event_type]||e.event_type,e.event_type==='use'?String(Math.abs(Number(e.days))):String(e.days),e.reason||'—'].forEach(v=>add(r,'td',v));}
-  if(!events.length)add(p,'p','등록된 연차 변동 내역이 없습니다.');
-}
 async function leavePlans(){
   const p=panel('사용촉진·계획');
   add(p,'p','개인 연차 사용 예정일을 관리합니다. 회사의 공식 사용촉진 통지 자료는 아직 연계되지 않았습니다.');
