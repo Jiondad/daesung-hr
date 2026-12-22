@@ -4,7 +4,10 @@ const apikey = 'sb_publishable_RHIWnn6gkU9LzkGbjrVmOw_3nE4830O';
 const get = id => document.getElementById(id);
 const workspace = get('workspace');
 let token = '', epoch = 0, expiry;
-function reset() {
+const portalSessionKey='hr.portal.session.v1', portalPageKey='hr.portal.page.v1';
+function clearStoredPortalSession(){try{sessionStorage.removeItem(portalSessionKey);sessionStorage.removeItem(portalPageKey);}catch{}}
+function reset({preserveSession=false}={}) {
+  if(!preserveSession)clearStoredPortalSession();
   epoch++;
   clearTimeout(expiry);
   token = '';
@@ -21,7 +24,7 @@ function reset() {
   get('accountButton').setAttribute('aria-label','마이페이지 로그인');
   get('accountButton').title='마이페이지 로그인';
 }
-window.addEventListener('pagehide', reset);
+window.addEventListener('pagehide',()=>reset({preserveSession:true}));
 async function request(path, options = {}) {
   const version = epoch;
   const response = await fetch(endpoint + path, {...options, cache:'no-store',
@@ -58,58 +61,12 @@ function panel(title) {
   return section;
 }
 const list = (table, query) => request('/rest/v1/'+table+'?'+query);
-const columns = 'id,employee_no,name,department_id,position_rank,hire_date,original_hire_date,promotion_date,termination_date';
-const staffList = () => list('employees','select='+columns+'&order=position_rank.asc.nullslast,promotion_date.asc.nullslast,original_hire_date.asc.nullslast,employee_no.asc');
 function table(parent, headings) {
   const container=add(parent,'div'); container.className='scrollTable';
   const t=add(container,'table');
   const h=t.insertRow();
   headings.forEach(x=>add(h,'th',x));
   return t;
-}
-async function master() {
-  const p=panel('임직원마스터');
-  const [staff,deps,ranks]=await Promise.all([staffList(),list('departments','select=id,name&order=name'),list('positions','select=rank,name&order=rank')]);
-  const t=table(p,['사번','성명','부서','직급','입사일','관리']);
-  for (const employee of staff) {
-    const row=t.insertRow();
-    [employee.employee_no,employee.name,deps.find(d=>d.id===employee.department_id)?.name,ranks.find(r=>r.rank===employee.position_rank)?.name,employee.hire_date].forEach(v=>add(row,'td',v||'—'));
-    button(row.insertCell(),'수정',()=>edit(employee,deps,ranks));
-  }
-}
-function edit(employee,deps,ranks) {
-  const p=panel(employee.employee_no+' · 인사정보 수정');
-  const fields={name:'성명',department_id:'부서',position_rank:'직급',hire_date:'입사일',original_hire_date:'최초입사일',promotion_date:'최근승진일',termination_date:'퇴사일'};
-  const form=add(p,'form'); form.className='fields';
-  for(const [key,label] of Object.entries(fields)) {
-    const host=add(form,'label',label);
-    const options=key==='department_id'?deps.map(d=>[d.id,d.name]):key==='position_rank'?ranks.map(r=>[r.rank,r.name]):null;
-    const input=add(host,options?'select':'input');
-    if(options) {input.add(new Option('미지정','')); options.forEach(([id,name])=>input.add(new Option(name,id)));}
-    else input.type=key==='name'?'text':'date';
-    input.name=key;input.value=employee[key]??''; input.required=['name','hire_date'].includes(key);
-  }
-  const save=add(form,'button','저장');button(p,'취소',master);
-  form.onsubmit=async event=>{
-    event.preventDefault(); save.disabled=true;
-    try {
-      const patch={}, filters=new URLSearchParams({id:'eq.'+employee.id,select:'id'});
-      for(const key of Object.keys(fields)){
-        let value=form.elements[key].value.trim()||null;
-        if(key==='name'&&!value) throw Error('성명을 입력하세요.');
-        if(key==='position_rank'&&value) value=Number(value);
-        if(value!==employee[key]){
-          patch[key]=value;
-          filters.set(key,employee[key]===null?'is.null':'eq.'+employee[key]);
-        }
-      }
-      if(Object.keys(patch).length){
-        const changed=await request('/rest/v1/employees?'+filters,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(patch)});
-        if(changed.length!==1)throw Error('다른 사용자가 수정했거나 권한이 변경되었습니다. 목록에서 다시 열어 주세요.');
-      }
-      await master();get('message').textContent='저장했습니다.';
-    }catch(e){get('message').textContent=e.message;}finally{save.disabled=false;}
-  };
 }
 async function ledger(){
   const p=panel('연차관리대장');
