@@ -1,0 +1,3 @@
+@media print {
+  .printing #workspace .printMe::after {content:"대성스틸 · 임직원 마이홈";}
+}
