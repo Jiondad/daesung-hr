@@ -103,7 +103,7 @@ get('activationForm').onsubmit=async event=>{
   try{
     await request('/functions/v1/hr-activate',{method:'POST',body:JSON.stringify({employee_no,initial_password:'1234',activation_code:form.elements.activation_code.value.trim(),new_password:pw})});
     form.reset();await signIn(employee_no,pw);
-  }catch(e){get('message').textContent='개별 활성화 코드와 사번을 확인하세요. 이미 변경했다면 새 비밀번호를 사용하세요.';}
+  }catch(e){get('message').textContent='개별 인증키와 사번을 확인하세요. 인증키 만료 또는 5회 실패 시 관리자에게 재발급을 요청하세요. 이미 변경했다면 새 비밀번호를 사용하세요.';}
   finally{submit.disabled=false;}
 };
 
