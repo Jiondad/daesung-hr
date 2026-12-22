@@ -1,0 +1,45 @@
+name: Verify leave and session restore
+on:
+  push:
+    paths:
+      - 'portal/session-init.js'
+      - 'portal/portal.js'
+      - 'portal/auth.js'
+      - 'portal/leave-status.js'
+      - 'portal/portal.css'
+      - 'portal/navigation.js'
+      - 'portal/index.html'
+      - 'tests/portal-restore.html'
+      - '.github/workflows/verify-leave-session.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise saved-session first paint and annual leave UI
+        shell: bash
+        run: |
+          set -eu
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/portal-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -s -o /dev/null http://127.0.0.1:8765/tests/portal-restore.html; then break; fi
+            sleep 1
+          done
+          for MODE in valid invalid expired cold; do
+            "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --user-data-dir="$RUNNER_TEMP/portal-test-$MODE" --virtual-time-budget=3500 --dump-dom "http://127.0.0.1:8765/tests/portal-restore.html?mode=$MODE" > "$RUNNER_TEMP/portal-$MODE.html"
+            if ! grep -q 'data-portal-test="PASS"' "$RUNNER_TEMP/portal-$MODE.html"; then
+              grep -oE 'data-(portal-test|test-error)="[^"]*"' "$RUNNER_TEMP/portal-$MODE.html" || true
+              echo "Session restore case $MODE failed"
+              exit 1
+            fi
+            echo "Session restore case $MODE PASS"
+          done
+          if grep -q "\['alerts','알림센터'" portal/navigation.js; then
+            echo "Removed alerts menu was found"; exit 1
+          fi
