@@ -25,16 +25,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Prepare demo-only site
+      - name: Prepare HR portal and demo
         run: |
           set -eu
           test ! -e private
           test -f index.html
           mkdir _site
           cp index.html _site/
-          cp -R css js _site/
+          cp -R css js portal _site/
           touch _site/.nojekyll
-          find _site/js -name '*.js' -exec node --check {} \;
+          find _site/js _site/portal -name '*.js' -exec node --check {} \;
 
       - uses: actions/configure-pages@v5
 
