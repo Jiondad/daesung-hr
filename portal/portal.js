@@ -81,7 +81,7 @@ async function ledger(){
   const departmentByNo=new Map(staff.map(e=>[e.employee_no,departmentFor(e)]));
   const departmentName=e=>departmentByNo.get(e.employee_no)??'미지정';
   const sorted=orderEmployeesByDepartment(employees,departmentName);
-  add(p,'p',today+' 기준 · 사용연차는 취소·복원 차감 후 일수이며, 잔여연차에는 추가 부여·소멸 등도 반영됩니다.');
+  add(p,'p',today+' 기준 · 연차관리 적용 '+sorted.length+'명 · 사용연차는 취소·복원 차감 후 일수이며, 잔여연차에는 추가 부여·소멸 등도 반영됩니다.');
   add(p,'p','회기 참고일수는 1월 1일 회기 시작과 출근율 80% 이상을 가정한 연초 부여 예상치입니다. 월 개근분과 퇴직 정산은 별도입니다.');
   const t=table(p,['No.','부서','사번','성명','입사일','회기 참고일수','기초 기준일','기초연차','사용연차','장부 잔여']);t.classList.add('staff-order-table');
   for(const [index,e] of sorted.entries()){

@@ -1,5 +1,5 @@
 // Employee master: administrator-only UI, with reversible archive instead of destructive deletion.
-const employeeColumns='id,employee_no,name,department_id,position_rank,hire_date,original_hire_date,promotion_date,termination_date,intended_role,archived_at';
+const employeeColumns='id,employee_no,name,department_id,position_rank,hire_date,original_hire_date,promotion_date,termination_date,intended_role,archived_at,leave_management_applies';
 async function staffList(scope='active',departments=employeeDepartments()){
   const filter=scope==='all'?'':scope==='archived'?'&archived_at=not.is.null':'&archived_at=is.null';
   const [employees,deps]=await Promise.all([list('employees','select='+employeeColumns+filter+'&order=position_rank.asc.nullslast,promotion_date.asc.nullslast,original_hire_date.asc.nullslast,employee_no.asc'),departments]);
@@ -42,10 +42,10 @@ async function master(){
       return !needle||terms.includes(needle);
     });
     count.textContent='검색 결과 '+filtered.length+'명 / '+staff.length+'명';
-    const t=table(results,['No.','부서','사번','성명','직급','입사일','권한','상태','계정 상태','관리']);t.classList.add('staff-order-table');
+    const t=table(results,['No.','부서','사번','성명','직급','입사일','연차관리적용','권한','상태','계정 상태','관리']);t.classList.add('staff-order-table');
     for(const [index,e] of filtered.entries()){
       const row=t.insertRow(),state=e.archived_at?'삭제':e.termination_date&&e.termination_date<=todaySeoul()?'퇴직':'재직';
-      [String(index+1),departmentName(e),e.employee_no,e.name,ranks.find(r=>r.rank===e.position_rank)?.name,e.hire_date,staffRoleLabel[e.intended_role]||'—',state].forEach(v=>add(row,'td',v||'—'));
+      [String(index+1),departmentName(e),e.employee_no,e.name,ranks.find(r=>r.rank===e.position_rank)?.name,e.hire_date,e.leave_management_applies===true?'적용':e.leave_management_applies===false?'미적용':'—',staffRoleLabel[e.intended_role]||'—',state].forEach(v=>add(row,'td',v||'—'));
       const account=accountMap.get(e.id);
       add(row,'td',staffAccountLabels[account?.state]||'—');
       const actions=row.insertCell();actions.className='staff-actions';
@@ -80,24 +80,25 @@ function editEmployee(employee,deps,ranks){
   const isNew=!employee;
   const p=panel(isNew?'임직원 신규 등록':employee.employee_no+' · 인사정보 수정');p.classList.add('employee-editor');
   const f=add(p,'form');f.className='staffEdit';
-  const fields={employee_no:'사번',name:'성명',department_id:'부서',position_rank:'직급',hire_date:'입사일',original_hire_date:'최초입사일',promotion_date:'최근승진일',termination_date:'퇴사일'};
+  const fields={employee_no:'사번',name:'성명',department_id:'부서',position_rank:'직급',hire_date:'입사일',original_hire_date:'최초입사일',promotion_date:'최근승진일',termination_date:'퇴사일',leave_management_applies:'연차관리적용'};
   for(const [key,label] of Object.entries(fields)){
     const host=add(f,'label',label);
-    const choices=key==='department_id'?deps.map(d=>[d.id,d.name]):key==='position_rank'?ranks.map(r=>[r.rank,r.name]):null;
+    const choices=key==='department_id'?deps.map(d=>[d.id,d.name]):key==='position_rank'?ranks.map(r=>[r.rank,r.name]):key==='leave_management_applies'?[['true','적용'],['false','미적용']]:null;
     const input=add(host,choices?'select':'input');
-    if(choices){input.add(new Option('미지정',''));for(const [id,name] of choices)input.add(new Option(name,id));}
+    if(choices){if(key!=='leave_management_applies')input.add(new Option('미지정',''));for(const [id,name] of choices)input.add(new Option(name,id));}
     else if(key==='employee_no'||key==='name'){input.type='text';input.maxLength=key==='employee_no'?6:80;if(key==='employee_no'){input.inputMode='numeric';input.pattern='[0-9]{6}';input.autocomplete='off';input.readOnly=!isNew;}}
     else input.type='date';
-    input.name=key;input.value=employee?.[key]??'';input.required=['employee_no','name','hire_date'].includes(key);
+    input.name=key;input.value=key==='leave_management_applies'?String(employee?.leave_management_applies??true):employee?.[key]??'';input.required=['employee_no','name','hire_date','leave_management_applies'].includes(key);
   }
   add(p,'p',isNew?'신규 직원은 일반사용자로 등록됩니다. 로그인 계정 활성화는 별도로 진행합니다.':'사번과 권한은 이 화면에서 변경하지 않습니다.').className='staff-editor-note';
+  add(p,'p','연차관리적용은 연차관리대장의 조회 대상만 변경합니다. 미적용으로 설정해도 기존 연차 이력은 보존됩니다.').className='staff-editor-note';
   const actions=add(f,'div');actions.className='staff-editor-actions';
   const save=add(actions,'button','저장');button(actions,'취소',master).className='alt';
   f.onsubmit=async event=>{
     event.preventDefault();save.disabled=true;get('message').textContent='';
     try{
       const values={};
-      for(const key of Object.keys(fields)){let value=f.elements[key].value.trim()||null;if(key==='position_rank'&&value!==null)value=Number(value);values[key]=value;}
+      for(const key of Object.keys(fields)){let value=f.elements[key].value.trim()||null;if(key==='position_rank'&&value!==null)value=Number(value);if(key==='leave_management_applies'){if(value!=='true'&&value!=='false')throw Error('연차관리적용 여부를 선택하세요.');value=value==='true';}values[key]=value;}
       if(!/^\d{6}$/.test(values.employee_no||'')||!values.name||!values.hire_date)throw Error('사번 6자리, 성명, 입사일을 입력하세요.');
       if(values.termination_date&&values.termination_date<values.hire_date)throw Error('퇴사일은 입사일 이후여야 합니다.');
       if(isNew){
