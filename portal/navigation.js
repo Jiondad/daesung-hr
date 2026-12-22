@@ -102,13 +102,14 @@ async function leavePlans(){
   }
   form.onsubmit=async event=>{event.preventDefault();save.disabled=true;try{await rpc('hr_save_leave_plan',{p_date:date.value,p_days:Number(qty.value),p_note:note.value});await portalNavigate('plan');}catch(e){get('message').textContent='근무일 및 사용계획 날짜를 확인하세요.';}finally{save.disabled=false;}};
 }
-async function notices(){
+async function notices({noticeId=null}={}){
   const p=panel('인사공지');const items=await rpc('hr_notices');
   if(!items.length){add(p,'p','등록된 인사공지가 없습니다.');return;}
   for(const n of items){
     const detail=add(p,'details'),heading=add(detail,'summary',n.title+(n.is_read?'':' · 새 공지'));
     add(detail,'small',n.published_at.slice(0,10));const body=add(detail,'p',n.body);body.className='notice-body';
     detail.ontoggle=async()=>{if(detail.open&&!n.is_read){try{await rpc('hr_read_notice',{p_id:n.id});n.is_read=true;heading.textContent=n.title;}catch(e){get('message').textContent=e.message;}}};
+    if(noticeId===n.id)detail.open=true;
   }
 }
 async function alerts(){
