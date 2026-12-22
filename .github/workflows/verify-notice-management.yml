@@ -1,0 +1,40 @@
+name: Verify notice management
+on:
+  push:
+    paths:
+      - 'portal/notices.js'
+      - 'portal/notices.css'
+      - 'portal/navigation.js'
+      - 'portal/dashboard.js'
+      - 'portal/portal.js'
+      - 'portal/index.html'
+      - 'tests/notice-management.html'
+      - '.github/workflows/verify-notice-management.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test announcement CRUD and read-only employee UI
+        shell: bash
+        run: |
+          set -eu
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/notices-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -s -o /dev/null http://127.0.0.1:8765/tests/notice-management.html; then break; fi
+            sleep 1
+          done
+          for WIDTH in 1280 390; do
+            "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size="$WIDTH,844" --user-data-dir="$RUNNER_TEMP/notice-test-$WIDTH" --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8765/tests/notice-management.html > "$RUNNER_TEMP/notices-$WIDTH.html"
+            if ! grep -q 'data-notice-test="PASS"' "$RUNNER_TEMP/notices-$WIDTH.html"; then
+              grep -oE 'data-(notice-test|test-error)="[^"]*"' "$RUNNER_TEMP/notices-$WIDTH.html" || true
+              echo "Notice test width $WIDTH failed"; exit 1
+            fi
+            echo "Notice test width $WIDTH PASS"
+          done

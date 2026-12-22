@@ -1,0 +1,24 @@
+/* HR announcements — compact, role-aware list and editor. */
+.notice-module .notice-toolbar{display:flex;align-items:center;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.notice-toolbar>span{font-size:12px;color:var(--muted);margin-right:auto}
+.notice-module .notice-toolbar button,.notice-module .notice-actions button{min-height:29px;height:auto;padding:4px 10px;margin:0;font-size:12px;white-space:nowrap}
+.notice-editor-host:empty{display:none}
+.notice-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border:1px solid var(--line);background:#f7faf9;border-radius:6px;padding:12px 14px;margin:0 0 14px}
+.notice-editor h2{font-size:15px;margin:0;font-weight:500}
+.notice-editor label{margin:0}
+.notice-editor input,.notice-editor textarea{width:100%;min-height:30px;border:1px solid #b8c7cd;border-radius:5px;background:#fff;color:var(--ink);font-size:13px;padding:5px 8px}
+.notice-editor textarea{min-height:140px;resize:vertical;line-height:1.65;font-family:inherit}
+.notice-editor textarea:focus-visible{outline:2px solid #3794bc;outline-offset:2px}
+.notice-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px}
+.notice-row{border-top:1px solid var(--line);padding:7px 0}
+.notice-row-header{display:flex;gap:10px;align-items:flex-start}
+.notice-row .notice-detail{flex:1;min-width:0;margin:0;color:var(--ink)}
+.notice-detail summary{cursor:pointer;min-height:29px;padding:5px 0;overflow-wrap:anywhere;font-size:14px;font-weight:400}
+.notice-detail[open] summary{font-weight:500}
+.notice-detail>small{color:var(--muted);font-size:11px;margin:4px 0 0;display:block}
+.notice-module .notice-body{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font-size:13px;margin:8px 0;line-height:1.65}
+.notice-row-actions{flex-shrink:0}
+.notice-actions .notice-remove{color:#9b3b40;border-color:#d7b9bb}
+.notice-actions .notice-remove:hover{background:#fff1f1}
+.notice-empty{padding:12px 0;margin:0;color:var(--muted);font-size:13px}
+@media(max-width:480px){.notice-editor{padding:10px}.notice-row-header{gap:6px}.notice-module .notice-row-actions button{padding:3px 7px}.notice-module .notice-detail summary{font-size:13px}}

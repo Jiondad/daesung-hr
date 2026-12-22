@@ -1,0 +1,60 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Notice management regression</title><link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/notices.css"></head>
+<body><main><p id="message" role="status"></p><div id="workspace"></div></main>
+<script src="../portal/portal.js"></script>
+<script>
+let role='super_admin',items=[],sequence=0,fail=false,readCalls=0;
+const portalIsAdmin=()=>['admin','super_admin'].includes(role);
+window.confirm=()=>true;
+window.fetch=()=>{throw Error('Unexpected network request');};
+const rpc=async(name,data={})=>{
+  if(name==='hr_notices')return structuredClone(items);
+  if(name==='hr_read_notice'){const item=items.find(n=>n.id===data.p_id);if(item)item.is_read=true;readCalls++;return null;}
+  if(name!=='hr_manage_notices'||!portalIsAdmin())throw Error('Permission denied');
+  if(data.p_action==='list')return structuredClone(items);
+  if(fail)throw Error('저장 실패');
+  if(data.p_action==='create'){
+    const notice={id:'fixture-'+(++sequence),title:data.p_title,body:data.p_body,published_at:'2026-12-23T01:00:00Z',updated_at:'v1',is_read:false};
+    items.unshift(notice);return {ok:true,id:notice.id,updated_at:notice.updated_at};
+  }
+  const notice=items.find(n=>n.id===data.p_id&&n.updated_at===data.p_expected);
+  if(!notice)return {ok:false};
+  if(data.p_action==='update'){notice.title=data.p_title;notice.body=data.p_body;notice.updated_at='v'+(++sequence+1);}
+  if(data.p_action==='remove')items=items.filter(n=>n!==notice);
+  return {ok:true,id:notice.id,updated_at:notice.updated_at};
+};
+async function portalNavigate(page,options){if(page==='news')await renderNotices(options);}
+</script>
+<script src="../portal/notices.js"></script><script src="../portal/dashboard.js"></script>
+<script>
+function assert(ok,label){if(!ok)throw Error(label);}
+const findButton=label=>[...document.querySelectorAll('#workspace button')].find(b=>b.textContent===label);
+const tick=()=>new Promise(r=>setTimeout(r,30));
+async function until(condition,label){for(let i=0;i<25;i++){if(condition())return;await tick();}throw Error(label);}
+function fill(title,body){document.querySelector('.notice-editor input').value=title;document.querySelector('.notice-editor textarea').value=body;}
+async function test(){
+  await renderNotices();assert(findButton('공지 등록')&&document.querySelector('.notice-empty'),'empty admin entry');
+  findButton('공지 등록').click();fill('공지 시험','첫 줄\n두 번째 줄 <b>문자 그대로</b>');
+  findButton('등록').click();await until(()=>get('message').textContent==='공지를 등록했습니다.','create');
+  assert(items.length===1&&items[0].title==='공지 시험','create persisted');
+  assert(document.querySelector('.notice-body').textContent.includes('<b>문자 그대로</b>')&&!document.querySelector('.notice-body b'),'plain text rendering');
+  findButton('수정').click();fill('수정 시험','변경 내용');findButton('수정 저장').click();
+  await until(()=>get('message').textContent==='공지를 수정했습니다.','update');
+  assert(items[0].title==='수정 시험','update persisted');
+  role='employee';items[0].is_read=false;await renderNotices();
+  assert(!findButton('공지 등록')&&!findButton('수정')&&!findButton('삭제'),'employee read-only controls');
+  document.querySelector('.notice-detail summary').click();await until(()=>items[0].is_read,'read receipt');
+  assert(readCalls>0,'read receipt call');
+  const home=add(workspace,'div');dashboardNoticeList(home,await rpc('hr_notices'));
+  assert(home.textContent.includes('수정 시험'),'home notice linked');
+  home.querySelector('button').click();await until(()=>document.querySelector('.notice-detail')?.open,'dashboard opens notice');
+  role='admin';await renderNotices();findButton('공지 등록').click();fill('실패 시험','내용');fail=true;findButton('등록').click();
+  await until(()=>get('message').textContent==='저장 실패','save failure');
+  assert(document.querySelector('.notice-editor input').value==='실패 시험','failed save preserves input');fail=false;
+  findButton('취소').click();
+  assert(document.documentElement.scrollWidth<=innerWidth+2,'horizontal overflow');
+  findButton('삭제').click();await until(()=>get('message').textContent==='공지를 삭제했습니다.','remove');
+  assert(items.length===0&&document.querySelector('.notice-empty'),'remove hidden');
+  document.body.dataset.noticeTest='PASS';
+}
+test().catch(e=>{document.body.dataset.noticeTest='FAIL';document.body.dataset.testError=e.message;});
+</script></body></html>
