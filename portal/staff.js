@@ -15,6 +15,35 @@ const staffArchiveMessage={
   already_active:'이미 복원된 직원입니다.',
   role_conflict:'계정 권한이 변경되어 복원할 수 없습니다. 최고관리자에게 문의하세요.'
 };
+// Save the single eligibility field through the existing administrator-only employee policy.
+function staffLeaveManagementControl(row,employee,pending,render,panel){
+  const cell=add(row,'td'),select=add(cell,'select');
+  select.className='staff-leave-management';
+  select.add(new Option('적용','true'));select.add(new Option('미적용','false'));
+  const known=typeof employee.leave_management_applies==='boolean';
+  select.value=known?String(employee.leave_management_applies):'';
+  select.setAttribute('aria-label',employee.name+' 연차관리적용');
+  select.title=employee.archived_at?'삭제된 직원은 복원 후 변경할 수 있습니다.':'선택하면 즉시 저장되어 연차관리대장에 반영됩니다.';
+  select.disabled=!!employee.archived_at||!known||pending.has(employee.id);
+  select.onchange=async()=>{
+    const before=employee.leave_management_applies,next=select.value==='true';
+    if(!portalIsAdmin()||employee.archived_at||!known||pending.has(employee.id)||next===before){select.value=String(before);return;}
+    pending.add(employee.id);select.disabled=true;
+    get('message').textContent='연차관리적용 저장 중…';
+    let message;
+    try{
+      const filters=new URLSearchParams({id:'eq.'+employee.id,archived_at:'is.null',leave_management_applies:'eq.'+before,select:'id,leave_management_applies'});
+      const changed=await request('/rest/v1/employees?'+filters,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({leave_management_applies:next})});
+      if(!Array.isArray(changed)||changed.length!==1||changed[0].id!==employee.id||changed[0].leave_management_applies!==next)throw Error('다른 사용자가 수정했거나 권한이 변경되었습니다. 목록을 새로고침해 주세요.');
+      employee.leave_management_applies=next;
+      message=employee.name+' · 연차관리 '+(next?'적용':'미적용')+' 저장 완료';
+    }catch(e){message=e.message||'연차관리적용 변경에 실패했습니다.';}
+    finally{
+      pending.delete(employee.id);
+      if(panel.isConnected){render();get('message').textContent=message;}
+    }
+  };
+}
 let staffView='active',staffSearch='';
 async function master(){
   if(!portalIsAdmin())throw Error('관리자 권한이 필요합니다.');
@@ -32,7 +61,8 @@ async function master(){
   button(toolbar,'신규 등록',()=>editEmployee(null,deps,ranks));
   button(toolbar,'새로고침',master).className='alt';
   const count=add(p,'p');count.className='staff-count';
-  const results=add(p,'div');
+  add(p,'p','연차관리적용은 선택 즉시 저장되며, 적용 직원만 연차관리대장에 표시됩니다.').className='staff-count';
+  const results=add(p,'div'),pendingEligibility=new Set();
   function render(){
     results.replaceChildren();
     const needle=staffSearch.trim().toLocaleLowerCase();
@@ -45,7 +75,9 @@ async function master(){
     const t=table(results,['No.','부서','사번','성명','직급','입사일','연차관리적용','권한','상태','계정 상태','관리']);t.classList.add('staff-order-table');
     for(const [index,e] of filtered.entries()){
       const row=t.insertRow(),state=e.archived_at?'삭제':e.termination_date&&e.termination_date<=todaySeoul()?'퇴직':'재직';
-      [String(index+1),departmentName(e),e.employee_no,e.name,ranks.find(r=>r.rank===e.position_rank)?.name,e.hire_date,e.leave_management_applies===true?'적용':e.leave_management_applies===false?'미적용':'—',staffRoleLabel[e.intended_role]||'—',state].forEach(v=>add(row,'td',v||'—'));
+      [String(index+1),departmentName(e),e.employee_no,e.name,ranks.find(r=>r.rank===e.position_rank)?.name,e.hire_date].forEach(v=>add(row,'td',v||'—'));
+      staffLeaveManagementControl(row,e,pendingEligibility,render,p);
+      [staffRoleLabel[e.intended_role]||'—',state].forEach(v=>add(row,'td',v||'—'));
       const account=accountMap.get(e.id);
       add(row,'td',staffAccountLabels[account?.state]||'—');
       const actions=row.insertCell();actions.className='staff-actions';
