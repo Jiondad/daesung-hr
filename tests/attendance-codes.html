@@ -1,0 +1,45 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ERP attendance codes regression</title><link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"></head>
+<body><main><p id="message" role="status"></p><div id="workspace"></div></main>
+<script src="../portal/portal.js"></script><script src="../js/modules/date-range.js"></script><script src="../portal/attendance-codes.js"></script><script src="../portal/documents.js"></script><script src="../portal/leave-status.js"></script>
+<script>
+const portalSession={name:'테스트',id:'fixture'};
+let submitted=null,nav=null;
+async function portalNavigate(page){nav=page;}
+window.fetch=async(url,options)=>{
+ const name=url.split('/').pop(),args=JSON.parse(options?.body||'{}');let result;
+ if(name==='hr_my_approval_route')result=['approver'];
+ else if(name==='hr_organization')result={employees:[{id:'approver',name:'테스트 승인자'}]};
+ else if(name==='hr_workdays')result=calendarDates(args.p_from,args.p_to).map(work_date=>({work_date,is_workday:work_date!=='2026-12-25',label:work_date==='2026-12-25'?'성탄절':'정상근무일'}));
+ else if(name==='hr_submit_range'){submitted=args;result='fixture-request';}
+ else throw Error('Unexpected RPC '+name);
+ return new Response(JSON.stringify(result),{status:200});
+};
+function assert(ok,msg){if(!ok)throw Error(msg);}
+const tick=()=>new Promise(r=>setTimeout(r,30));
+async function until(check,msg){for(let i=0;i<30;i++){if(check())return;await tick();}throw Error(msg);}
+async function test(){
+ await attendanceApply();
+ const selector=document.querySelector('.attendance-form select');
+ assert([...selector.options].map(o=>o.textContent.slice(0,2)).join(',')==='02,03,06,07,08,09,13,14,15,17,17,19,20,22','ERP code options');
+ const [from,to]=document.querySelectorAll('.attendance-form input[type=date]');
+ from.value='2026-12-24';from.dispatchEvent(new Event('change'));to.value='2026-12-28';to.dispatchEvent(new Event('change'));
+ selector.value='반반차';selector.dispatchEvent(new Event('change'));
+ await until(()=>document.querySelector('.range-info strong').textContent==='사용일수 0.5일','quarter range count');
+ const boxes=[...document.querySelectorAll('.date-options input')];
+ assert(boxes.length===5&&boxes[1].disabled&&boxes[2].disabled&&boxes[3].disabled&&!boxes[1].checked&&!boxes[2].checked&&!boxes[3].checked,'holiday and weekend disabled');
+ selector.value='산재병가';selector.dispatchEvent(new Event('change'));
+ await until(()=>document.querySelector('.range-info strong').textContent==='사용일수 2일','other type count');
+ selector.value='반반차';selector.dispatchEvent(new Event('change'));
+ await until(()=>document.querySelector('.range-info strong').textContent==='사용일수 0.5일','quarter after change');
+ document.querySelector('.attendance-form textarea').value='Fixture reason';
+ const button=[...document.querySelectorAll('.attendance-form button')].find(b=>b.textContent==='근태 상신');
+ await until(()=>!button.disabled,'submit ready');button.click();
+ await until(()=>nav==='inbox','submit');
+ assert(submitted.p_attendance==='반반차'&&submitted.p_dates.join(',')==='2026-12-24,2026-12-28','payload dates/label');
+ assert(!('input_cls' in submitted)&&!('fg_money' in submitted),'server-owned ERP fields');
+ const detail=annualLeaveDetail([{id:'q',event_type:'use',effective_date:'2026-12-21',days:-0.25,reason:'반반차',source_key:'hr-request:fixture'}],'2026-12-22');
+ assert(detail.dated[0].kind==='반반차'&&detail.dated[0].net===0.25,'quarter ledger detail');
+ document.body.dataset.attendanceCodesTest='PASS';
+}
+test().catch(e=>{document.body.dataset.attendanceCodesTest='FAIL';document.body.dataset.testError=e.message;});
+</script></body></html>

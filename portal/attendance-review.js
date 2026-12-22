@@ -62,7 +62,7 @@ function renderAttendanceReport(host,review,person,employeeNo,month){
     cell.title=known[index]+' / '+review.days.length+'일 등록';
   });
   const notes=add(report,'div');notes.className='attendance-report-notes';
-  add(notes,'p','연차 1일, 오전·오후 반차 각 0.5일 · 승인된 해당월 날짜 기준(예정 포함).');
+  add(notes,'p','연차 1일, 오전·오후 반차 각 0.5일, 반반차 0.25일 · 해당월 승인분(예정 포함).');
   add(notes,'p','지각·조퇴·외출은 30분 단위 반올림 표시. 단위: 시간, 합계는 일별 표시값의 합산이며 원천 실적은 변경하지 않습니다.');
   add(notes,'p','—는 원천 실적 미제공, 0.0은 표시값 0시간입니다. 미제공 자료는 합계 제외.');
   if(known.some(n=>n<review.days.length))add(notes,'p','일부 또는 전체 ERP 실적 미연계: 본인확인은 현재 조회된 내역에 대해서만 기록됩니다.');

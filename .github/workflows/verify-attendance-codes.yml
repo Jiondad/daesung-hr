@@ -1,0 +1,36 @@
+name: Verify ERP attendance codes
+on:
+  push:
+    paths:
+      - 'portal/attendance-codes.js'
+      - 'portal/documents.js'
+      - 'portal/leave-status.js'
+      - 'portal/index.html'
+      - 'js/modules/date-range.js'
+      - 'tests/attendance-codes.html'
+      - '.github/workflows/verify-attendance-codes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test highlighted codes, calendar exclusion and quarter leave
+        shell: bash
+        run: |
+          set -eu
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/attendance-codes-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -s -o /dev/null http://127.0.0.1:8765/tests/attendance-codes.html; then break; fi
+            sleep 1
+          done
+          "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --user-data-dir="$RUNNER_TEMP/attendance-codes" --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8765/tests/attendance-codes.html > "$RUNNER_TEMP/attendance-codes.html"
+          if ! grep -q 'data-attendance-codes-test="PASS"' "$RUNNER_TEMP/attendance-codes.html"; then
+            grep -oE 'data-(attendance-codes-test|test-error)="[^"]*"' "$RUNNER_TEMP/attendance-codes.html" || true
+            exit 1
+          fi

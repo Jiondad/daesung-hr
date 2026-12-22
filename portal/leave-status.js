@@ -40,7 +40,7 @@ function annualLeaveDetail(events,today){
     const state=row.restored>0?(net===0?'취소·복원':row.date>today?'일부 취소 · 예정':'일부 취소'):(row.date>today?'사용예정':'사용');
     const reasons=[...new Set(row.reasons)];
     if(row.cancellations.length)reasons.push('복원: '+[...new Set(row.cancellations)].join(' · '));
-    return {date:row.date,kind:row.gross===0.5?'반차':row.gross===1&&row.reasons.length===1?'연차':'연차·반차',net,restored:row.restored,state,reason:reasons.join(' · '),restoreOnly:false};
+    return {date:row.date,kind:row.gross===0.25?'반반차':row.gross===0.5?'반차':row.gross===1&&row.reasons.length===1?'연차':row.gross===0.75?'반차·반반차':'연차·반차·반반차',net,restored:row.restored,state,reason:reasons.join(' · '),restoreOnly:false};
   });
   for(const r of unlinked)dated.push({date:r.effective_date,kind:'복원',net:null,restored:annualLeaveQty(r),state:'복원 처리',reason:r.reason||'원 사용일 미확인',restoreOnly:true});
   dated.sort((a,b)=>a.date.localeCompare(b.date)||Number(a.restoreOnly)-Number(b.restoreOnly));

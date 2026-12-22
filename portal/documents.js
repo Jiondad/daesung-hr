@@ -1,7 +1,5 @@
 const rpc=(name,data={})=>request('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(data)});
 const certificateKinds=['재직증명서','경력증명서'];
-const attendanceKinds=['연차휴가','보건휴가','사외근무','교육/훈련','오전 반차','오후 반차'];
-const restrictedKinds=new Set(['연차휴가','보건휴가','오전 반차','오후 반차']);
 const todaySeoul=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
 function formField(parent,label,type){
   const host=add(parent,'label',label);
@@ -19,13 +17,13 @@ async function attendanceApply(){
   const p=panel('근태신청');p.classList.add('documents-module');
   const form=add(p,'form');form.className='fields attendance-form';
   const attendance=formField(form,'근태 종류','select');
-  attendanceKinds.forEach(k=>option(attendance,k));
+  attendanceKinds.forEach(({code,kind,label})=>option(attendance,kind,code+' '+label));
   const from=formField(form,'시작일(From)','input'),to=formField(form,'종료일(To)','input');
   for(const field of [from,to]){field.type='date';field.required=true;}
   const info=add(form,'div');info.className='range-info';
   const count=add(info,'strong'),hint=add(info,'small','근무달력에 따라 실제 신청일을 확인하세요.');
   const choices=add(info,'div');choices.className='date-options';
-  const range=dateRangeController(from,to,choices,count,()=>attendance.value.includes('반차')?0.5:1);
+  const range=dateRangeController(from,to,choices,count,()=>attendanceKindUnit(attendance.value));
   const reason=formField(form,'사유','textarea');reason.parentElement.className='attendance-reason';reason.rows=3;reason.required=true;reason.maxLength=500;
   const routeHost=add(form,'div');routeHost.className='route-preview';
   add(routeHost,'strong','결재선');
@@ -45,16 +43,16 @@ async function attendanceApply(){
       const map=new Map(days.map(d=>[d.work_date,d]));
       const boxes=Array.from(choices.querySelectorAll('input'));
       if(!boxes.length||boxes.some(b=>!map.has(b.value)))throw Error('달력 누락');
-      const restricted=restrictedKinds.has(attendance.value);
       for(const b of boxes){
-        const day=map.get(b.value);
-        b.checked=day.is_workday;b.disabled=restricted&&!day.is_workday;
-        b.parentElement.lastChild.textContent=b.value+' · '+day.label;
+        const day=map.get(b.value),weekday=new Date(b.value+'T00:00:00Z').getUTCDay();
+        const weekend=weekday===0||weekday===6,eligible=day.is_workday===true&&!weekend;
+        b.checked=eligible;b.disabled=!eligible;
+        b.parentElement.lastChild.textContent=b.value+' · '+(weekend?'주말 (ERP 등록 제외)':day.label);
         b.onchange=()=>{range.summarize();requestKey=crypto.randomUUID();submit.disabled=busy||!route.length||!range.selected().length;};
       }
       choices.hidden=boxes.length===1&&boxes[0].checked;
       range.summarize();calendarReady=true;
-      hint.textContent='등록된 근무달력 기준 · 휴무일 자동 제외';
+      hint.textContent='등록된 근무달력 기준 · 토·일요일 및 휴무일 제외';
       submit.disabled=busy||!route.length||!range.selected().length;
     }catch(e){if(seq===version)hint.textContent='근무달력을 조회하지 못했습니다. 날짜를 다시 선택하세요.';}
   }
@@ -66,7 +64,7 @@ async function attendanceApply(){
     try{
       await rpc('hr_submit_range',{p_key:requestKey,p_kind:'근태',p_dates:range.selected(),p_description:reason.value.trim(),p_attendance:attendance.value});
       await portalNavigate('inbox');get('message').textContent='근태를 상신했습니다.';
-    }catch(e){get('message').textContent='상신할 수 없습니다. 결재선·잔여연차·신청일·사유를 확인하세요.';}
+    }catch(e){get('message').textContent='상신할 수 없습니다. 결재선·잔여연차·신청일(중복·휴무일)·사유를 확인하세요.';}
     finally{busy=false;submit.disabled=!calendarReady||!route.length||!range.selected().length;}
   };
   await updateCalendar();
