@@ -1,5 +1,6 @@
 function readRememberedId(){try{return localStorage.getItem('hr.rememberedEmployee')||'';}catch{return '';}}
 function openLogin(){
+  setPortalRestoringVisual(false);
   get('activate').hidden=true;
   get('login').hidden=false;
   get('accountButton').setAttribute('aria-expanded','true');
@@ -21,10 +22,7 @@ get('cancelActivation').onclick=()=>{get('activationForm').reset();openLogin();}
 get('credentials').elements.remember.onchange=event=>{if(!event.target.checked)try{localStorage.removeItem('hr.rememberedEmployee');}catch{}};
 let restoringSession=false;
 function readPortalSession(){
-  try{
-    const data=JSON.parse(sessionStorage.getItem(portalSessionKey)||'null');
-    if(data&&typeof data.access_token==='string'&&Number.isFinite(data.expires_at)&&data.expires_at>Date.now())return data;
-  }catch{}
+  const data=peekPortalSession();if(data)return data;
   clearStoredPortalSession();return null;
 }
 function persistPortalSession(accessToken,expiresAt){
@@ -51,6 +49,7 @@ async function attachPortalSession(user,expiresAt,preferred='home'){
   get('login').hidden=true;get('activate').hidden=true;get('portalSidebar').hidden=false;
   get('portalLayout').classList.remove('signed-out');
   get('accountButton').setAttribute('aria-expanded','false');
+  setPortalRestoringVisual(false);
   const page=portalMenus().some(m=>m[0]===preferred)?preferred:'home';
   try{await portalNavigate(page);}catch(e){if(portalSession)get('message').textContent='자료를 조회하지 못했습니다. 메뉴를 다시 선택하세요.';}
 }
@@ -62,7 +61,7 @@ async function restorePortalSession(){
   restoringSession=true;
   reset({preserveSession:true});token=saved.access_token;
   const submit=get('credentials').querySelector('button');submit.disabled=true;
-  get('message').textContent='로그인 상태 확인 중…';
+  get('message').textContent='';
   try{
     const user=await request('/auth/v1/user');
     await attachPortalSession(user,saved.expires_at,page);
@@ -109,4 +108,4 @@ get('activationForm').onsubmit=async event=>{
 };
 
 // A reload restores only an unexpired access token from this browser tab; never store passwords or refresh tokens.
-openLogin();restorePortalSession();
+restorePortalSession();
