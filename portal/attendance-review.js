@@ -1,15 +1,24 @@
 // Monthly attendance report: keep review and print state together with the loaded snapshot.
 const attendanceNumber=value=>value===null||value===undefined||value===''||!Number.isFinite(Number(value))?'—':Number(value).toLocaleString('ko-KR',{maximumFractionDigits:3});
-function attendanceTotal(value,known,total){
-  if(value===null||value===undefined)return {value:'미연계',note:'ERP 실적 없음'};
-  return {value:attendanceNumber(value)+'시간',note:known<total?'등록분 · 완전등록 '+known+'/'+total+'일':'월 합계'};
+// Keep authoritative ERP values untouched. All displayed durations are integer
+// tenths of an hour; late/early/out are rounded to the nearest half-hour (display only).
+const attendanceHourFields=['late_minutes','early_minutes','out_minutes','overtime_hours','overnight_hours','night_hours','special_15_hours','special_20_hours','special_25_hours'];
+function attendanceHourTenths(value,minutes=false){
+  if(value===null||value===undefined||value===''||!Number.isFinite(Number(value))||Number(value)<0)return null;
+  const n=Number(value);
+  return minutes?Math.round(n/30)*5:Math.round(n*10+1e-9);
 }
+const attendanceHourText=tenths=>tenths===null?'—':(tenths/10).toFixed(1);
 function attendanceConfirmation(state,at){
   const names={confirmed:'확인완료',changed:'재확인 필요',unconfirmed:'미확인'};
   const stamp=at?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'short',timeStyle:'short'}).format(new Date(at)):'';
   return {label:names[state]||'미확인',stamp};
 }
-function attendanceClock(v){return v?String(v).slice(0,5):'—';}
+function attendanceClock(v){
+  const m=typeof v==='string'&&/^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(v);
+  if(!m||Number(m[1])>24||Number(m[2])>59||(Number(m[1])===24&&Number(m[2])!==0))return '—';
+  return m[1].padStart(2,'0')+':'+m[2];
+}
 function renderAttendanceReport(host,review,person,employeeNo,month){
   host.replaceChildren();
   const report=add(host,'div');report.className='attendance-report';
@@ -24,30 +33,39 @@ function renderAttendanceReport(host,review,person,employeeNo,month){
   add(meta,'strong',confirmed.label);if(confirmed.stamp)add(meta,'span',(status.state==='changed'?'이전 확인 ':'')+confirmed.stamp);
   const sums=add(heading,'div');sums.className='attendance-summaries';
   const s=review.summary||{};
-  const ot=attendanceTotal(s.overtime_hours,s.overtime_known_days,s.calendar_days);
-  const special=attendanceTotal(s.special_hours,s.special_known_days,s.calendar_days);
-  for(const [title,value,note] of [
-    ['연차',attendanceNumber(s.annual_days)+'일','승인분 · 예정 포함'],
-    ['연장',ot.value,ot.note],['특근',special.value,special.note]]){
-    const item=add(sums,'div');item.className='attendance-summary';
-    add(item,'span',title);add(item,'strong',value);add(item,'small',note);
-  }
-  const t=table(report,['일자','요일','근태상황','출근','퇴근','지각(분)','조퇴(분)','외출(분)','연장','철야','심야','1.5특근','2.0특근','2.5특근']);
+  const item=add(sums,'div');item.className='attendance-summary';
+  add(item,'span','연차');add(item,'strong',attendanceNumber(s.annual_days)+'일');add(item,'small','승인분 · 예정 포함');
+  const t=table(report,['일자','요일','근태상황','출근','퇴근','지각','조퇴','외출','연장','철야','심야','1.5특근','2.0특근','2.5특근']);
   t.className='attendance-day-table';
   const colgroup=document.createElement('colgroup');
   for(const width of [4,4,16,6,6,6,6,6,7,7,7,8,8,9]){const col=document.createElement('col');col.style.width=width+'%';colgroup.append(col);}
   t.insertBefore(colgroup,t.firstChild);
+  const totals=attendanceHourFields.map(()=>0),known=attendanceHourFields.map(()=>0);
   for(const d of review.days){
     const day=new Date(d.work_date+'T00:00:00Z').getUTCDay(),r=t.insertRow();
     r.className=day===0||(!d.is_workday&&day!==6)?'day-off':day===6?'saturday':'';
-    const vals=[d.work_date.slice(8),'일월화수목금토'[day],d.approved_kinds.join(' · ')||d.calendar_label,attendanceClock(d.clock_in),attendanceClock(d.clock_out),
-      ...['late_minutes','early_minutes','out_minutes','overtime_hours','overnight_hours','night_hours','special_15_hours','special_20_hours','special_25_hours'].map(k=>attendanceNumber(d[k]))];
+    const vals=[d.work_date.slice(8),'일월화수목금토'[day],d.approved_kinds.join(' · ')||d.calendar_label,attendanceClock(d.clock_in),attendanceClock(d.clock_out)];
     for(const v of vals)add(r,'td',v);
+    attendanceHourFields.forEach((key,index)=>{
+      const raw=d[key],tenths=attendanceHourTenths(raw,index<3);
+      const cell=add(r,'td',attendanceHourText(tenths));
+      if(tenths!==null){
+        known[index]++;totals[index]+=tenths;
+        if(index<3&&Number(raw)%30!==0)cell.title='원천 '+raw+'분 · 30분 단위 반올림 표시';
+      }
+    });
   }
+  const footer=t.createTFoot(),totalRow=footer.insertRow();totalRow.className='attendance-total-row';
+  const totalLabel=add(totalRow,'th','합계');totalLabel.colSpan=5;totalLabel.scope='row';
+  totals.forEach((value,index)=>{
+    const cell=add(totalRow,'td',attendanceHourText(known[index]?value:null));
+    cell.title=known[index]+' / '+review.days.length+'일 등록';
+  });
   const notes=add(report,'div');notes.className='attendance-report-notes';
-  add(notes,'p','연차 1일, 오전·오후 반차 각 0.5일 · 승인된 해당월 날짜 기준(예정 포함). 특근은 1.5·2.0·2.5 특근시간 합계.');
-  add(notes,'p','연장·특근 및 근로시간 단위: 시간. — / 미연계는 원천 실적 미제공, 0은 실제 등록된 0입니다.');
-  if(s.overtime_known_days<s.calendar_days||s.special_known_days<s.calendar_days)add(notes,'p','일부 또는 전체 ERP 실적 미연계: 본인확인은 현재 조회된 내역에 대해서만 기록됩니다.');
+  add(notes,'p','연차 1일, 오전·오후 반차 각 0.5일 · 승인된 해당월 날짜 기준(예정 포함).');
+  add(notes,'p','지각·조퇴·외출은 30분 단위 반올림 표시. 단위: 시간, 합계는 일별 표시값의 합산이며 원천 실적은 변경하지 않습니다.');
+  add(notes,'p','—는 원천 실적 미제공, 0.0은 표시값 0시간입니다. 미제공 자료는 합계 제외.');
+  if(known.some(n=>n<review.days.length))add(notes,'p','일부 또는 전체 ERP 실적 미연계: 본인확인은 현재 조회된 내역에 대해서만 기록됩니다.');
   return report;
 }
 async function monthlyAttendance(){

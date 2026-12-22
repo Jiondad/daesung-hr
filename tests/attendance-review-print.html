@@ -7,11 +7,17 @@ function table(parent,headings){const c=add(parent,'div');c.className='scrollTab
 </script>
 <script src="../portal/attendance-review.js"></script>
 <script>
-const days=Array.from({length:31},(_,i)=>{const date='2026-12-'+String(i+1).padStart(2,'0');const day=new Date(date+'T00:00:00Z').getUTCDay();return {work_date:date,is_workday:day!==0&&day!==6,calendar_label:day===0||day===6?'주말':'정상근무일',approved_kinds:i===1?['연차휴가']:i===2?['오전 반차']:i===4?['오후 반차','교육/훈련']:[],clock_in:'08:00:00',clock_out:'17:00:00',late_minutes:0,early_minutes:0,out_minutes:0,overtime_hours:i===1?2.5:0,overnight_hours:0,night_hours:0,special_15_hours:i===4?1.5:0,special_20_hours:i===5?2:0,special_25_hours:i===5?0.5:0};});
+const days=Array.from({length:31},(_,i)=>{const date='2026-12-'+String(i+1).padStart(2,'0');const day=new Date(date+'T00:00:00Z').getUTCDay();return {work_date:date,is_workday:day!==0&&day!==6,calendar_label:day===0||day===6?'주말':'정상근무일',approved_kinds:i===1?['연차휴가']:i===2?['오전 반차']:i===4?['오후 반차','교육/훈련']:[],clock_in:i===30?null:'8:05:59',clock_out:i===30?null:'17:10:10',late_minutes:i===0?29:i===1?61:i===2?14:0,early_minutes:i===0?15:0,out_minutes:i===3?90:0,overtime_hours:i===1?2.5:0,overnight_hours:0,night_hours:null,special_15_hours:i===4?1.5:0,special_20_hours:i===5?2:0,special_25_hours:i===5?0.5:0};});
 const data={days,summary:{annual_days:2,overtime_hours:2.5,special_hours:4,overtime_known_days:31,special_known_days:31,calendar_days:31},confirmation:{state:'confirmed',confirmed_at:'2026-12-22T01:23:00Z'}};
 const report=renderAttendanceReport(document.getElementById('report'),data,'테스트 사원','000000','2026-12');
 const rows=report.querySelectorAll('.attendance-day-table tr');
-if(rows.length!==32||rows[31].cells[0].textContent!=='31'||!report.textContent.includes('2.5시간')||!report.textContent.includes('4시간')||!report.textContent.includes('2일')||!report.textContent.includes('확인완료'))throw Error('Attendance fixture failed');
-if(attendanceTotal(null,0,31).value!=='미연계'||attendanceTotal(0,1,31).value!=='0시간')throw Error('Missing/zero logic failed');
+const read=row=>Array.from(row.cells,c=>c.textContent);
+const first=read(rows[1]),last=read(rows[31]),total=read(rows[32]);
+if(rows.length!==33||last[0]!=='31'||last[3]!=='—'||last[4]!=='—'||!report.textContent.includes('2일')||!report.textContent.includes('확인완료'))throw Error('Attendance fixture failed');
+if(report.querySelectorAll('.attendance-summary').length!==1||report.querySelector('.attendance-summary span').textContent!=='연차')throw Error('Unexpected summary cards');
+if(read(rows[0]).slice(5,8).join(',')!=='지각,조퇴,외출')throw Error('Minutes headers retained');
+if(first.slice(3,14).join(',')!=='08:05,17:10,0.5,0.5,0.0,0.0,0.0,—,0.0,0.0,0.0')throw Error('Clock / decimal display failed');
+if(total.join(',')!=='합계,1.5,0.5,1.5,2.5,0.0,—,1.5,2.0,0.5'||rows[32].cells[0].colSpan!==5||!rows[32].closest('tfoot'))throw Error('Totals failed: '+total);
+if(attendanceHourText(attendanceHourTenths(null,true))!=='—'||attendanceHourText(attendanceHourTenths(0,true))!=='0.0'||attendanceHourText(attendanceHourTenths(45,true))!=='1.0'||attendanceClock('09:05:12')!=='09:05')throw Error('Missing/zero/half-hour logic failed');
 document.body.dataset.attendanceTest='PASS';
 </script></body></html>
