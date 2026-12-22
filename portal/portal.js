@@ -11,11 +11,13 @@ function reset() {
   portalSession=null;
   workspace.replaceChildren();
   get('menu').replaceChildren();
-  get('login').hidden = true;
+  get('login').hidden = false;
+  get('portalSidebar').hidden = true;
+  get('portalLayout').classList.add('signed-out');
   get('activate').hidden = true;
   get('credentials').reset();
   get('activationForm').reset();
-  get('accountButton').setAttribute('aria-expanded','false');
+  get('accountButton').setAttribute('aria-expanded','true');
   get('accountButton').setAttribute('aria-label','마이페이지 로그인');
   get('accountButton').title='마이페이지 로그인';
 }
@@ -25,7 +27,7 @@ async function request(path, options = {}) {
   const response = await fetch(endpoint + path, {...options, cache:'no-store',
     headers:{apikey, ...(token && {Authorization:'Bearer '+token}), 'Content-Type':'application/json', ...options.headers}});
   if (version !== epoch) throw Error('세션이 변경되었습니다.');
-  if (response.status === 401 && token) reset();
+  if (response.status === 401 && token) {reset();openLogin();}
   if (!response.ok) throw Error(response.status === 401 ? '다시 로그인해 주세요.' : '요청을 처리하지 못했습니다. 입력값과 계정 권한을 확인하세요.');
   const body = await response.text();
   if (version !== epoch) throw Error('세션이 변경되었습니다.');
