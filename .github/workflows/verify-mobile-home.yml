@@ -1,0 +1,33 @@
+name: Verify mobile home layout
+on:
+  push:
+    paths:
+      - 'portal/home-mobile.css'
+      - 'portal/dashboard.js'
+      - 'portal/portal.css'
+      - 'css/app.css'
+      - 'tests/home-mobile.html'
+      - '.github/workflows/verify-mobile-home.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure mobile and desktop My Home cards in Chromium
+        shell: bash
+        run: |
+          set -eu
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/mobile-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -s -o /dev/null http://127.0.0.1:8765/tests/home-mobile.html; then break; fi
+            sleep 1
+          done
+          "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size=1400,900 --user-data-dir="$RUNNER_TEMP/home-layout" --virtual-time-budget=10000 --dump-dom "http://127.0.0.1:8765/tests/home-mobile.html" > "$RUNNER_TEMP/home-layout.html"
+          grep -oE 'data-(home-test|measures|test-error)="[^"]*"' "$RUNNER_TEMP/home-layout.html" || true
+          grep -q 'data-home-test="PASS"' "$RUNNER_TEMP/home-layout.html"
