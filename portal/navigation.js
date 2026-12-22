@@ -25,6 +25,7 @@ async function portalNavigate(id){
     if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   }
   get('message').textContent='';
+  try{sessionStorage.setItem(portalPageKey,id);}catch{}
   await entry[2]();
 }
 function statTiles(p,items){
@@ -61,9 +62,9 @@ async function monthlyAttendance(){
   let target=portalSession.id;let month=todaySeoul().slice(0,7);
   let person=portalSession.name;
   if(portalIsAdmin()){
-    const employees=await staffList();
+    const employees=await staffList('all');
     const select=formField(toolbar,'사원','select');
-    for(const e of employees)option(select,e.id,e.employee_no+' · '+e.name);
+    for(const e of employees)option(select,e.id,e.employee_no+' · '+e.name+(e.archived_at?' (삭제)':''));
     select.value=target;
     select.onchange=()=>{target=select.value;person=employees.find(e=>e.id===target)?.name||'';draw();};
   }
