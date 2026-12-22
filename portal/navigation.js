@@ -6,7 +6,7 @@ const commonPortalMenus=[
  ['pay','급여명세서',payroll],['cert','제증명서',certificateApply],['news','인사공지',notices],
  ['alerts','알림센터',alerts],['settings','개인설정',personalSettings]
 ];
-const adminPortalMenus=[['staff','임직원마스터',master],['ledger','연차관리대장',ledger]];
+const adminPortalMenus=[['staff','임직원마스터',master],['ledger','연차관리대장',ledger],['pay-rates','급여산출기준',payRateSettings]];
 const portalIsAdmin=()=>['admin','super_admin'].includes(portalSession?.role);
 function portalMenus(){return [...commonPortalMenus,...(portalIsAdmin()?adminPortalMenus:[])];}
 function mountPortalMenu(){
