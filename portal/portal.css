@@ -88,3 +88,46 @@
 .home-list-empty{margin:0;padding:9px 0 7px;border-top:1px solid #e6ebed;color:var(--muted);font-size:12px}
 @media(max-width:720px){.home-work-grid{grid-template-columns:1fr;gap:9px}.home-list-panel{padding:12px 14px}.home-list-wide{grid-column:1}}
 @media(max-width:400px){.home-list-row{gap:5px}.home-list-meta{gap:5px}.home-list-status{font-size:11px}}
+
+
+/* Personal annual leave: the same restrained colors and spacing as My Home. */
+.module.leave-status-module{padding:3px 0 0;background:transparent;border:0;max-width:1200px}
+.leave-status-module h1{margin:0 0 13px;font-size:23px}
+.leave-status-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.leave-status-card{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;min-height:99px;padding:14px 17px;border-radius:7px;background:#354f61;color:#fff;box-shadow:0 1px 2px #132f3912}
+.leave-status-card[data-metric="used"]{background:#2c5970}
+.leave-status-card[data-metric="balance"]{background:#18574e}
+.leave-status-card>span{font-size:13px;font-weight:400;color:#e3eeec}
+.leave-status-card>strong{font-size:clamp(22px,2.2vw,30px);font-weight:500;line-height:1.25;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.leave-status-note{margin:10px 0 12px;color:var(--muted);font-size:12px}
+.leave-annual-panel{padding:13px 16px 15px;background:#fff;border:1px solid var(--line);border-radius:7px;min-width:0}
+.leave-annual-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.module.leave-status-module .leave-annual-heading h2{font-size:16px;margin:0;font-weight:500}
+.leave-annual-heading>span{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.leave-import-box{background:#eef5f3;border:1px solid #d7e6e2;border-radius:5px;padding:10px 12px;margin:0 0 11px;color:#274f48}
+.leave-import-box>strong{font-size:13px;font-weight:500}
+.leave-import-box small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+.leave-import-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #dce8e5;font-size:12px}
+.leave-import-row b{font-size:15px;font-weight:500;white-space:nowrap}
+.leave-date-table{width:100%;border-collapse:collapse;font-size:12px}
+.leave-date-table th,.leave-date-table td{padding:8px 7px;vertical-align:middle;border-bottom:1px solid #e1e8e9}
+.leave-date-table th{color:#405b60;background:#f2f6f5;font-weight:500}
+.leave-date-table th:nth-child(1),.leave-date-table td:nth-child(1){width:137px;white-space:nowrap}
+.leave-date-table th:nth-child(2),.leave-date-table td:nth-child(2){width:88px;white-space:nowrap}
+.leave-date-table th:nth-child(3),.leave-date-table td:nth-child(3),.leave-date-table th:nth-child(4),.leave-date-table td:nth-child(4){width:85px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.leave-date-table th:nth-child(5),.leave-date-table td:nth-child(5){width:113px;white-space:nowrap}
+.leave-date-state{display:inline-block;border-radius:4px;padding:2px 6px;background:#e2f0ea;color:#23634d;font-size:11px;font-weight:400}
+.leave-date-state[data-state="planned"]{background:#edf2f7;color:#365c79}
+.leave-date-state[data-state="restored"]{background:#f0f1f2;color:#5a6670}
+.leave-list-empty{color:var(--muted);text-align:center;padding:18px 5px;font-size:12px}
+.leave-list-note{color:var(--muted);font-size:11px;margin:9px 0 0}
+.module.leave-status-module .leave-other-events{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);border-bottom:0}
+@media(max-width:740px){.leave-status-cards{gap:7px}.leave-status-card{padding:11px 10px;min-height:85px}.leave-status-card>span{font-size:12px}.leave-status-card>strong{font-size:clamp(17px,4vw,25px)}.leave-annual-panel{padding:12px 10px}.leave-date-table{min-width:660px}}
+@media(max-width:385px){.leave-status-cards{grid-template-columns:1fr}.leave-status-card{min-height:60px;flex-direction:row;align-items:center;justify-content:space-between}}
+
+
+/* Prevent login flash before and during saved-session revalidation. */
+#portalRestoreStatus{display:none}
+html.portal-restoring #login,html.portal-restoring #activate{display:none!important}
+html.portal-restoring #portalRestoreStatus{display:block;margin:28px auto;color:var(--muted);font-size:13px;text-align:center}
+html.portal-restoring #accountButton{pointer-events:none;opacity:.65}
