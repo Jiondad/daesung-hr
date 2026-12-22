@@ -13,12 +13,13 @@ function demo(action,data){
    const line=data.line.concat('000001');
    docs.unshift({id:docs.length+1,category:'certificate',owner:me,day:new Date().toISOString().slice(0,10),kind:data.kind,purpose:data.purpose.trim(),destination:data.destination.trim(),q:0,line,turn:line[0],status:'진행',history:[],sync:null});return {};
   }
-  if(!data.day)throw Error('사용일을 선택하세요.');
-  const q=quantities[data.kind]/4;
+  const days=data.days||[data.day];
+  if(!Array.isArray(days)||!days.length||days.length>366||days.some((d,i)=>!/^\d{4}-\d{2}-\d{2}$/.test(d)||!calendarDates(d,d).length||(i>0&&d<=days[i-1]))||!data.reason?.trim())throw Error('신청일자와 사유를 확인하세요.');
+  const q=quantities[data.kind]/4*days.length;
   if(q&&me!=='000101')throw Error('연차관리 대상만 차감 근태를 신청할 수 있습니다.');
-  if(q>5-used-held||docs.some(d=>d.category!=='certificate'&&d.owner===me&&d.day===data.day&&['진행','승인'].includes(d.status)))throw Error('잔여 일수와 중복 신청일을 확인하세요.');
+  if(q>5-used-held||docs.some(d=>d.category!=='certificate'&&d.owner===me&&(d.days||[d.day]).some(day=>days.includes(day))&&['진행','승인'].includes(d.status)))throw Error('잔여 일수와 중복 신청일을 확인하세요.');
   const line=data.line.concat('000001');
-  docs.unshift({id:docs.length+1,owner:me,day:data.day,kind:data.kind,q,line,turn:line[0],status:'진행',history:[],sync:null});return {}
+  docs.unshift({id:docs.length+1,owner:me,day:days[0],days,reason:data.reason.trim(),kind:data.kind,q,line,turn:line[0],status:'진행',history:[],sync:null});return {}
  }
  const d=docs.find(d=>d.id===data.doc);
  if(action==='certPrint'){if(!d||d.category!=='certificate'||d.owner!==me||d.status!=='승인'||!d.certificate)throw Error('출력 권한이 없습니다.');d.printHistory.push(new Date().toISOString());return {...d.certificate};}
