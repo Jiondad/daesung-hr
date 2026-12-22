@@ -8,19 +8,21 @@ const portalSessionKey='hr.portal.session.v1', portalPageKey='hr.portal.page.v1'
 function clearStoredPortalSession(){try{sessionStorage.removeItem(portalSessionKey);sessionStorage.removeItem(portalPageKey);}catch{}}
 function reset({preserveSession=false}={}) {
   if(!preserveSession)clearStoredPortalSession();
+  const restoring=preserveSession&&Boolean(peekPortalSession());
+  setPortalRestoringVisual(restoring);
   epoch++;
   clearTimeout(expiry);
   token = '';
   portalSession=null;
   workspace.replaceChildren();
   get('menu').replaceChildren();
-  get('login').hidden = false;
+  get('login').hidden = restoring;
   get('portalSidebar').hidden = true;
   get('portalLayout').classList.add('signed-out');
   get('activate').hidden = true;
   get('credentials').reset();
   get('activationForm').reset();
-  get('accountButton').setAttribute('aria-expanded','true');
+  get('accountButton').setAttribute('aria-expanded',restoring?'false':'true');
   get('accountButton').setAttribute('aria-label','마이페이지 로그인');
   get('accountButton').title='마이페이지 로그인';
 }
