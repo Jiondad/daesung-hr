@@ -131,3 +131,7 @@
 html.portal-restoring #login,html.portal-restoring #activate{display:none!important}
 html.portal-restoring #portalRestoreStatus{display:block;margin:28px auto;color:var(--muted);font-size:13px;text-align:center}
 html.portal-restoring #accountButton{pointer-events:none;opacity:.65}
+
+/* Keep No. compact and department labels on one line. */
+.staff-order-table th:first-child,.staff-order-table td:first-child{width:3.5em;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.staff-order-table th:nth-child(2),.staff-order-table td:nth-child(2){white-space:nowrap}

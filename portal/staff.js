@@ -1,8 +1,9 @@
 // Employee master: administrator-only UI, with reversible archive instead of destructive deletion.
 const employeeColumns='id,employee_no,name,department_id,position_rank,hire_date,original_hire_date,promotion_date,termination_date,intended_role,archived_at';
-function staffList(scope='active'){
+async function staffList(scope='active',departments=employeeDepartments()){
   const filter=scope==='all'?'':scope==='archived'?'&archived_at=not.is.null':'&archived_at=is.null';
-  return list('employees','select='+employeeColumns+filter+'&order=position_rank.asc.nullslast,promotion_date.asc.nullslast,original_hire_date.asc.nullslast,employee_no.asc');
+  const [employees,deps]=await Promise.all([list('employees','select='+employeeColumns+filter+'&order=position_rank.asc.nullslast,promotion_date.asc.nullslast,original_hire_date.asc.nullslast,employee_no.asc'),departments]);
+  return orderEmployeesByDepartment(employees,employeeDepartmentLookup(deps));
 }
 const staffRoleLabel={super_admin:'최고관리자',admin:'관리자',employee:'일반사용자'};
 const staffArchiveMessage={
@@ -18,7 +19,9 @@ let staffView='active',staffSearch='';
 async function master(){
   if(!portalIsAdmin())throw Error('관리자 권한이 필요합니다.');
   const p=panel('임직원마스터');p.classList.add('employee-master');
-  const [staff,deps,ranks,accounts]=await Promise.all([staffList('all'),list('departments','select=id,name&order=name'),list('positions','select=rank,name&order=rank'),staffAccountRequest({action:'admin_status'}).catch(()=>null)]);
+  const departments=employeeDepartments();
+  const [staff,deps,ranks,accounts]=await Promise.all([staffList('all',departments),departments,list('positions','select=rank,name&order=rank'),staffAccountRequest({action:'admin_status'}).catch(()=>null)]);
+  const departmentName=employeeDepartmentLookup(deps);
   const accountMap=new Map((accounts||[]).map(a=>[a.employee_id,a]));
   if(!accounts)add(p,'p','계정 상태를 조회하지 못했습니다. 새로고침 후 다시 시도하세요.');
   const toolbar=add(p,'div');toolbar.className='staffTools staff-master-tools';
@@ -35,14 +38,14 @@ async function master(){
     const needle=staffSearch.trim().toLocaleLowerCase();
     const filtered=staff.filter(e=>{
       if(staffView==='active'&&e.archived_at||staffView==='archived'&&!e.archived_at)return false;
-      const terms=[e.employee_no,e.name,deps.find(d=>d.id===e.department_id)?.name,ranks.find(r=>r.rank===e.position_rank)?.name].join(' ').toLocaleLowerCase();
+      const terms=[e.employee_no,e.name,departmentName(e),ranks.find(r=>r.rank===e.position_rank)?.name].join(' ').toLocaleLowerCase();
       return !needle||terms.includes(needle);
     });
     count.textContent='검색 결과 '+filtered.length+'명 / '+staff.length+'명';
-    const t=table(results,['사번','성명','부서','직급','입사일','권한','상태','계정 상태','관리']);
-    for(const e of filtered){
+    const t=table(results,['No.','부서','사번','성명','직급','입사일','권한','상태','계정 상태','관리']);t.classList.add('staff-order-table');
+    for(const [index,e] of filtered.entries()){
       const row=t.insertRow(),state=e.archived_at?'삭제':e.termination_date&&e.termination_date<=todaySeoul()?'퇴직':'재직';
-      [e.employee_no,e.name,deps.find(d=>d.id===e.department_id)?.name,ranks.find(r=>r.rank===e.position_rank)?.name,e.hire_date,staffRoleLabel[e.intended_role]||'—',state].forEach(v=>add(row,'td',v||'—'));
+      [String(index+1),departmentName(e),e.employee_no,e.name,ranks.find(r=>r.rank===e.position_rank)?.name,e.hire_date,staffRoleLabel[e.intended_role]||'—',state].forEach(v=>add(row,'td',v||'—'));
       const account=accountMap.get(e.id);
       add(row,'td',staffAccountLabels[account?.state]||'—');
       const actions=row.insertCell();actions.className='staff-actions';

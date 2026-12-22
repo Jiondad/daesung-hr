@@ -2,7 +2,9 @@ async function approvalRouteEditor(back='settings'){
   const p=panel('기본 결재선 편집');
   const [org,initial]=await Promise.all([rpc('hr_organization'),rpc('hr_my_approval_route')]);
   if(!org)throw Error('조직도를 조회할 수 없습니다.');
-  const selected=initial.slice(),byId=new Map(org.employees.map(e=>[e.id,e]));
+  const departments=orderEmployeeDepartments(org.departments||[]);
+  const employees=orderEmployeesByDepartment(org.employees,employeeDepartmentLookup(departments));
+  const selected=initial.slice(),byId=new Map(employees.map(e=>[e.id,e]));
   const layout=add(p,'div');layout.className='route-editor-grid';
   const tree=add(layout,'div');tree.className='route-org';
   const search=formField(tree,'조직도 검색','input');search.type='search';
@@ -25,9 +27,8 @@ async function approvalRouteEditor(back='settings'){
   function renderTree(){
     branches.replaceChildren();
     const query=search.value.trim().toLowerCase();
-    const departments=org.departments||[];
     for(const dept of [...departments,{id:null,name:'미지정'}]){
-      const people=org.employees.filter(e=>e.department_id===dept.id&&(!query||(e.name+' '+dept.name).toLowerCase().includes(query)));
+      const people=employees.filter(e=>e.department_id===dept.id&&(!query||(e.name+' '+dept.name).toLowerCase().includes(query)));
       if(!people.length)continue;
       const branch=add(branches,'details');branch.open=true;add(branch,'summary',dept.name);
       for(const e of people){
