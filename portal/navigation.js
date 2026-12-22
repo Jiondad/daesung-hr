@@ -45,41 +45,6 @@ async function personalLeave(){
   for(const e of events){const r=t.insertRow();[e.effective_date+(e.effective_date>todaySeoul()?' (예정)':''),labels[e.event_type]||e.event_type,e.event_type==='use'?String(Math.abs(Number(e.days))):String(e.days),e.reason||'—'].forEach(v=>add(r,'td',v));}
   if(!events.length)add(p,'p','등록된 연차 변동 내역이 없습니다.');
 }
-async function monthlyAttendance(){
-  const p=panel('사원별 월간 근태현황');p.classList.add('monthly-attendance');
-  const toolbar=add(p,'div');toolbar.className='staffTools';
-  let target=portalSession.id;let month=todaySeoul().slice(0,7);
-  let person=portalSession.name;
-  if(portalIsAdmin()){
-    const employees=await staffList('all');
-    const select=formField(toolbar,'사원','select');
-    for(const e of employees)option(select,e.id,e.employee_no+' · '+e.name+(e.archived_at?' (삭제)':''));
-    select.value=target;
-    select.onchange=()=>{target=select.value;person=employees.find(e=>e.id===target)?.name||'';draw();};
-  }
-  const monthField=formField(toolbar,'조회년월','input');monthField.type='month';monthField.value=month;
-  function shift(n){const [y,m]=month.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+n,1));month=d.toISOString().slice(0,7);monthField.value=month;draw();}
-  button(toolbar,'이전 월',()=>shift(-1));button(toolbar,'다음 월',()=>shift(1));
-  button(toolbar,'인쇄 / PDF',()=>{p.classList.add('printMe');document.body.classList.add('printing');try{window.print();}finally{p.classList.remove('printMe');document.body.classList.remove('printing');}});
-  monthField.onchange=()=>{if(monthField.value){month=monthField.value;draw();}};
-  const result=add(p,'div');let rev=0;
-  async function draw(){
-    const seq=++rev;result.replaceChildren();add(result,'p','조회 중');
-    try{
-      const days=await rpc('hr_monthly_attendance',{p_employee:target,p_month:month+'-01'});
-      if(seq!==rev||!p.isConnected)return;
-      result.replaceChildren();add(result,'h2',person+' · '+month);
-      add(result,'p','등록된 근무달력과 승인 근태를 표시합니다. 출퇴근 실적·시간·ERP 집계는 연계 대기 중입니다.');
-      const t=table(result,['일자','요일','근태상황','출근','퇴근','지각','조퇴','외출','연장','철야','심야','1.5특근','2.0특근','2.5특근']);
-      for(const d of days){
-        const day=new Date(d.work_date+'T00:00:00Z').getUTCDay(),r=t.insertRow();
-        r.className=day===0||(!d.is_workday&&day!==6)?'day-off':day===6?'saturday':'';
-        [d.work_date.slice(8),'일월화수목금토'[day],d.approved_kinds.join(' · ')||d.calendar_label,...Array(11).fill('—')].forEach(v=>add(r,'td',v));
-      }
-    }catch(e){if(seq===rev){result.replaceChildren();add(result,'p','근태현황을 조회하지 못했습니다.');}}
-  }
-  await draw();
-}
 async function leavePlans(){
   const p=panel('사용촉진·계획');
   add(p,'p','개인 연차 사용 예정일을 관리합니다. 회사의 공식 사용촉진 통지 자료는 아직 연계되지 않았습니다.');
