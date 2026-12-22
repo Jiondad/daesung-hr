@@ -26,14 +26,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Prepare HR portal and demo
+      - name: Prepare production HR portal
         run: |
           set -eu
           test ! -e private
           test -f index.html
-          mkdir _site
+          test -f portal/index.html
+          test -f portal/dashboard.js
+          mkdir -p _site/js/modules
           cp index.html _site/
-          cp -R css js portal _site/
+          cp -R css portal _site/
+          cp js/modules/date-range.js _site/js/modules/
+          test ! -e _site/js/data/demo-roster.js
           touch _site/.nojekyll
           find _site/js _site/portal -name '*.js' -exec node --check {} \;
 
