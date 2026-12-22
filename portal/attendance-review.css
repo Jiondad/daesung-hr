@@ -1,0 +1,58 @@
+/* Monthly attendance: compact report, including confirmation and totals on paper. */
+.module.monthly-attendance{max-width:1200px;padding:14px 16px;}
+.monthly-attendance .attendance-toolbar{display:flex;flex-wrap:wrap;gap:7px 10px;align-items:end;margin:9px 0 11px}
+.monthly-attendance .attendance-toolbar label{margin:0;min-width:130px}
+.monthly-attendance .attendance-toolbar input,.monthly-attendance .attendance-toolbar select{height:30px;min-height:30px;font-size:12px;min-width:135px}
+.monthly-attendance .attendance-toolbar button{height:30px;min-height:30px;padding:3px 10px;margin:0;font-size:12px}
+.attendance-month-nav,.attendance-actions{display:flex;gap:5px;align-items:center}
+.attendance-actions{margin-left:auto}
+.attendance-report-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0 10px}
+.attendance-report-info{min-width:0}
+.monthly-attendance .attendance-report-info h2{font-size:16px;margin:0 0 2px}
+.attendance-report-info>p{font-size:11px;color:var(--muted);margin:0}
+.attendance-print-title{display:none}
+.attendance-confirmation{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:11px;margin-top:4px}
+.attendance-confirmation strong{padding:1px 6px;line-height:1.55;background:#f0f2f3;border-radius:3px;color:#536670}
+.attendance-confirmation.confirmed strong{background:#dcece6;color:#186143}
+.attendance-confirmation.changed strong{background:#fff0d9;color:#8b5412}
+.attendance-confirmation span{color:var(--muted)}
+.attendance-summaries{display:grid;grid-template-columns:repeat(3,minmax(95px,1fr));gap:5px}
+.attendance-summary{display:grid;gap:2px;background:#f1f6f4;border-top:2px solid #397363;border-radius:4px;padding:5px 9px;min-width:0}
+.attendance-summary>span{font-size:11px;color:#536670;font-weight:400}
+.attendance-summary>strong{color:#1a4c44;font-size:18px;line-height:1.2;font-weight:500;white-space:nowrap}
+.attendance-summary>small{color:#536670;font-size:10px;line-height:1.3}
+.monthly-attendance .attendance-day-table{width:100%;table-layout:fixed;min-width:700px;font-size:12px;white-space:normal;line-height:1.3}
+.monthly-attendance .attendance-day-table th,.monthly-attendance .attendance-day-table td{padding:5px 4px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
+.monthly-attendance .attendance-day-table th:nth-child(3),.monthly-attendance .attendance-day-table td:nth-child(3){text-align:left}
+.monthly-attendance .attendance-day-table th{font-size:11px;white-space:nowrap}
+.attendance-report-notes{padding-top:5px;font-size:11px;color:var(--muted);line-height:1.4}
+.attendance-report-notes p{margin:2px 0}
+@media screen and (max-width:750px){
+ .attendance-report-head{align-items:stretch;flex-direction:column}
+ .attendance-summaries{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .attendance-actions{margin-left:0}
+}
+@page attendance-month {size:A4 portrait;margin:8mm 9mm}
+@media print{
+ body.attendance-printing,html:has(body.attendance-printing){background:white!important}
+ .attendance-printing #workspace .module.monthly-attendance{padding:0;margin:0;border:0;max-width:none;width:100%;box-shadow:none;background:white}
+ .attendance-printing .monthly-attendance>h1,.attendance-printing .attendance-toolbar{display:none!important}
+ .attendance-printing #workspace .printMe::after{display:none!important;content:none!important}
+ .attendance-printing .attendance-report{page:attendance-month;max-width:none;margin:0;width:100%;color:#1d3137;print-color-adjust:exact;-webkit-print-color-adjust:exact;font-size:10px;line-height:1.2}
+ .attendance-printing .attendance-result,.attendance-printing .scrollTable{overflow:visible!important;max-height:none!important;width:100%;margin:0;padding:0}
+ .attendance-printing .attendance-report-head{display:flex;gap:5px;margin:0 0 3px;padding:1px 0 4px;break-inside:avoid;align-items:center}
+ .attendance-printing .attendance-print-title{display:block}
+ .attendance-printing .monthly-attendance .attendance-report-info h2{font-size:12px;margin:0 0 2px}
+ .attendance-printing .monthly-attendance .attendance-report-info h2.attendance-print-title{font-size:16px;font-weight:500}
+ .attendance-printing .attendance-report-info>p,.attendance-printing .attendance-confirmation{font-size:9px}
+ .attendance-printing .attendance-summaries{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:46%}
+ .attendance-printing .attendance-summary{padding:3px 5px;gap:1px}
+ .attendance-printing .attendance-summary>span,.attendance-printing .attendance-summary>small{font-size:8.5px}
+ .attendance-printing .attendance-summary>strong{font-size:13px}
+ .attendance-printing .monthly-attendance .attendance-day-table{min-width:0!important;width:100%;table-layout:fixed;font-size:9.5px;line-height:1.13;margin:0;border-collapse:collapse;white-space:normal}
+ .attendance-printing .monthly-attendance .attendance-day-table th,.attendance-printing .monthly-attendance .attendance-day-table td{height:5.65mm;padding:1px 2px;font-size:9.5px;font-weight:300;border-bottom:1px solid #d7dfe2;white-space:normal;overflow-wrap:anywhere}
+ .attendance-printing .monthly-attendance .attendance-day-table th{height:5.65mm;font-size:9px;font-weight:500;background:#e7efed;color:#31504a}
+ .attendance-printing .attendance-day-table tr{break-inside:avoid;page-break-inside:avoid}
+ .attendance-printing .attendance-report-notes{font-size:8.8px;line-height:1.2;padding-top:4px;break-inside:avoid}
+ .attendance-printing .attendance-report-notes p{margin:1px 0}
+}
