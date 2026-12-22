@@ -56,4 +56,10 @@ el('editRoute').onclick=()=>openRoute();
 el('cancelRoute').onclick=()=>el('editor').close();
 el('useRoute').onclick=()=>{if(routeContext==='certificate'){profile().certLine=draft.slice();el('editor').close();draw();return}applied=draft.slice();summary();el('editor').close()};
 el('save').onclick=async()=>{const line=draft.slice();try{await api('line',{line});state.line=line;applied=line.slice();summary();el('editor').close();if(routeContext==='certificate'){profile().certLine=line.slice();draw();}el('msg').textContent='기본 결재선을 저장했습니다.'}catch(e){el('routeMsg').textContent=e.message}};
-el('submit').onclick=()=>act('apply',{day:el('day').value,kind:el('kind').value,line:selected()});
+const attendanceRange=dateRangeController(el('day'),el('dayTo'),el('dayChoices'),el('dayCount'),()=>quantities[el('kind').value]>0?quantities[el('kind').value]/4:1);
+el('kind').addEventListener('change',attendanceRange.summarize);
+el('submit').onclick=()=>{
+ const days=attendanceRange.selected(),reason=el('attendanceReason').value.trim();
+ if(!days.length||!reason){el('msg').textContent='신청일자 및 사유를 입력하세요.';return;}
+ return act('apply',{day:days[0],days,reason,kind:el('kind').value,line:selected()});
+};
