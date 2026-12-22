@@ -1,0 +1,43 @@
+name: Verify payroll portrait print
+on:
+  push:
+    paths:
+      - 'portal/pay.css'
+      - 'portal/pay.js'
+      - 'portal/pay-rates.js'
+      - 'portal/portal.css'
+      - 'css/app.css'
+      - 'tests/payroll-print.html'
+      - '.github/workflows/verify-payroll-print.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  print:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check blank and populated payroll A4 PDFs in Chromium
+        shell: bash
+        run: |
+          set -eu
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          "$BROWSER" --version
+          for CASE in blank filled; do
+            URL="file://$GITHUB_WORKSPACE/tests/payroll-print.html"
+            if [ "$CASE" = filled ]; then URL="$URL?filled=1"; fi
+            "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --allow-file-access-from-files --user-data-dir="$RUNNER_TEMP/payroll-dom-$CASE" --dump-dom "$URL" > "$RUNNER_TEMP/payroll-$CASE.html"
+            grep -q 'data-payroll-test="PASS"' "$RUNNER_TEMP/payroll-$CASE.html"
+            "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --allow-file-access-from-files --user-data-dir="$RUNNER_TEMP/payroll-pdf-$CASE" --no-pdf-header-footer --print-to-pdf="$RUNNER_TEMP/payroll-$CASE.pdf" "$URL"
+            python3 - "$RUNNER_TEMP/payroll-$CASE.pdf" "$CASE" <<'PY'
+          import re, sys
+          data=open(sys.argv[1],'rb').read()
+          pages=len(re.findall(rb'/Type\s*/Page\b',data))
+          assert pages==1, f'{sys.argv[2]}: expected one A4 page, received {pages}'
+          box=re.search(rb'/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)',data)
+          assert box, 'No MediaBox'
+          width,height=map(float,box.groups())
+          assert 590<=width<=600 and 837<=height<=847, f'Not A4 portrait: {width} x {height}'
+          print(f'{sys.argv[2]} payroll statement: one A4 portrait page PASS')
+          PY
+          done
