@@ -71,12 +71,12 @@ function table(parent, headings) {
 async function ledger(){
   const p=panel('연차관리대장');
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
-  const employees=await request('/rest/v1/rpc/hr_leave_ledger',{method:'POST',body:'{}'});
-  add(p,'p',today+' 기준 · 기초일 마감 이후 등록된 변동을 합산합니다.');
+  const employees=await request('/rest/v1/rpc/hr_leave_usage_summary',{method:'POST',body:JSON.stringify({p_all:true})});
+  add(p,'p',today+' 기준 · 사용연차는 취소·복원 차감 후 일수이며, 잔여연차에는 추가 부여·소멸 등도 반영됩니다.');
   add(p,'p','회기 참고일수는 1월 1일 회기 시작과 출근율 80% 이상을 가정한 연초 부여 예상치입니다. 월 개근분과 퇴직 정산은 별도입니다.');
-  const t=table(p,['사번','성명','입사일','회기 참고일수','기초 기준일','기초연차','이후 변동','장부 잔여']);
+  const t=table(p,['사번','성명','입사일','회기 참고일수','기초 기준일','기초연차','사용연차','장부 잔여']);
   for(const e of employees){
     const row=t.insertRow();
-    [e.employee_no,e.name,e.hire_date,fiscalReference(e.hire_date,Number(today.slice(0,4))).toLocaleString('ko-KR',{maximumFractionDigits:3}),e.as_of??'미등록',e.opening??'—',e.movement??'—',e.balance??'—'].forEach(v=>add(row,'td',String(v)));
+    [e.employee_no,e.name,e.hire_date,fiscalReference(e.hire_date,Number(today.slice(0,4))).toLocaleString('ko-KR',{maximumFractionDigits:3}),e.as_of??'미등록',e.opening??'—',e.used??'—',e.balance??'—'].forEach(v=>add(row,'td',String(v)));
   }
 }
