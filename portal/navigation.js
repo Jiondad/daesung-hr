@@ -16,7 +16,7 @@ function mountPortalMenu(){
   }
   button(menu,'로그아웃',logout);
 }
-async function portalNavigate(id){
+async function portalNavigate(id,options={}){
   if(!portalSession)return;
   const entry=portalMenus().find(m=>m[0]===id);
   if(!entry)throw Error('접근할 수 없는 메뉴입니다.');
@@ -26,24 +26,13 @@ async function portalNavigate(id){
   }
   get('message').textContent='';
   try{sessionStorage.setItem(portalPageKey,id);}catch{}
-  await entry[2]();
+  await entry[2](options);
 }
 function statTiles(p,items){
   const host=add(p,'div');host.className='tiles';
   for(const [label,value] of items){const tile=add(host,'div');add(tile,'small',label);add(tile,'b',value);}
 }
 const leaveValue=value=>value==null?'미등록':Number(value).toLocaleString('ko-KR',{maximumFractionDigits:2})+'일';
-async function portalHome(){
-  const p=panel('마이홈');
-  add(p,'p',portalSession.name+' · '+portalSession.employee_no+' · '+({super_admin:'최고관리자',admin:'관리자',employee:'일반사용자'}[portalSession.role]||portalSession.role));
-  const [leave,docs,news]=await Promise.all([rpc('hr_my_leave'),rpc('hr_portal_documents'),rpc('hr_notices')]);
-  const [l]=leave;
-  statTiles(p,[['기초연차',leaveValue(l?.opening)],['잔여연차',leaveValue(l?.balance)],['결재 대기',docs.filter(d=>d.can_decide).length+'건']]);
-  const quick=add(p,'div');quick.className='quick';
-  for(const [id,name] of [['apply','근태신청'],['inbox','전자결재함'],['attendance','근태현황'],['pay','급여명세서']])button(quick,name,()=>portalNavigate(id));
-  add(p,'h2','최근 업무');
-  add(p,'p','내 진행 문서 '+docs.filter(d=>d.is_owner&&d.status==='진행').length+'건 · 미확인 공지 '+news.filter(n=>!n.is_read).length+'건');
-}
 async function personalLeave(){
   const p=panel('연차현황');
   const [l]=await rpc('hr_my_leave');
