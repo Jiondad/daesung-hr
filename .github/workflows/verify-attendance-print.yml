@@ -1,0 +1,43 @@
+name: Verify attendance print
+on:
+  push:
+    paths:
+      - 'portal/attendance-review.js'
+      - 'portal/attendance-review.css'
+      - 'portal/portal.css'
+      - 'css/app.css'
+      - 'tests/attendance-review-print.html'
+      - '.github/workflows/verify-attendance-print.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  print:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render synthetic 31-day A4 report in Chromium
+        shell: bash
+        run: |
+          set -eu
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          "$BROWSER" --version
+          URL="file://$GITHUB_WORKSPACE/tests/attendance-review-print.html"
+          "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --allow-file-access-from-files --user-data-dir="$RUNNER_TEMP/attendance-browser-dom" --dump-dom "$URL" > "$RUNNER_TEMP/attendance-dom.html"
+          grep -q 'data-attendance-test="PASS"' "$RUNNER_TEMP/attendance-dom.html"
+          "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --allow-file-access-from-files --user-data-dir="$RUNNER_TEMP/attendance-browser-pdf" --no-pdf-header-footer --print-to-pdf="$RUNNER_TEMP/attendance.pdf" "$URL"
+          python3 - "$RUNNER_TEMP/attendance.pdf" <<'PY'
+          import re, sys
+          data=open(sys.argv[1],'rb').read()
+          pages=len(re.findall(rb'/Type\s*/Page\b',data))
+          assert pages==1, f'Expected one A4 page, received {pages}'
+          box=re.search(rb'/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)',data)
+          assert box, 'No MediaBox'
+          width,height=map(float,box.groups())
+          assert 590<=width<=600 and 837<=height<=847, f'Not A4 portrait: {width} x {height}'
+          print('31-day attendance: one A4 portrait page PASS')
+          PY
+          if command -v pdftotext >/dev/null; then
+            pdftotext -layout "$RUNNER_TEMP/attendance.pdf" "$RUNNER_TEMP/attendance.txt"
+            grep -Eq '^[[:space:]]*31[[:space:]]+' "$RUNNER_TEMP/attendance.txt"
+          fi
