@@ -90,8 +90,11 @@
  .pay-printing .pay-sheet .pay-notes p{font-size:9.5px;line-height:1.3;margin:2px 0}
  /* Source calculation details may take a second line. Keep standard populated
     statements on one page without reducing the title/header breathing room. */
- .pay-printing .pay-sheet:has(.pay-source-basis) .pay-table-block td{padding-top:2px;padding-bottom:2px}
- .pay-printing .pay-sheet:has(.pay-source-basis) .pay-source-basis{font-size:8.5px;line-height:1.1}
+ .pay-printing .pay-sheet:has(.pay-source-basis) .pay-table-block td{padding-top:2px;padding-bottom:2px;line-height:1.2}
+ .pay-printing .pay-sheet:has(.pay-source-basis) .pay-source-basis{display:inline;margin-left:3px;font-size:8.5px;line-height:1.1}
+ .pay-printing .pay-sheet:has(.pay-source-basis) .pay-source-basis::before{content:' · '}
+ .pay-printing .pay-sheet:has(.pay-source-basis) .pay-meta>div{padding-top:4px;padding-bottom:4px}
+ .pay-printing .pay-sheet:has(.pay-source-basis) .pay-formulas table td{padding-top:2.5px;padding-bottom:2.5px}
  .pay-printing .pay-sheet tr,.pay-printing .pay-heading,.pay-printing .pay-meta,.pay-printing .pay-net,.pay-printing .pay-formulas{break-inside:avoid}
  .pay-printing .pay-sheet h3{break-after:avoid}
 }
