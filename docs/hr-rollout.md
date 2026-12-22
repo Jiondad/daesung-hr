@@ -77,3 +77,12 @@ Pages는 실행 시도별 고유 아티팩트 이름과 등록 확인을 사용�
 - `portal/pay-rates.js`: 최고관리자·관리자 menu ‘급여산출기준’; 11개 비율의 적용 시작일별 버전 등록 및 조회. 미설정은 0으로 치환하지 않는다. 지급일과 명세서 공개 시점으로 적용 버전을 고정해 이후 수정이 과거 명세서 안내에 소급되지 않는다. 비율은 안내용이며 실제 ERP 급여액을 재계산하지 않는다.
 - `hr_my_pay_a4()` 신규 본인 전용 읽기 RPC, 기존 `hr_my_pay()` 유지. `hr_work.pay_statements.statement_details`는 ERP 제공 귀속월·소속·근태·연차·과세/비과세 등 해당 급여기간 자료를 담는 선택적 JSON 객체. 세부 키 계약은 migration 주석 참조. 당월 근태나 현재 연차를 과거 명세서에 추정 삽입하지 않는다.
 - DB migration `20261222112747_hr_pay_a4_formula_rates.sql` 적용. 관리자 등록/직원 읽기·등록 차단/미인증·타인 조회 차단/유효 범위/공개 시점 비율 보존 rollback 시험 PASS. 모의 DOM: 17/15항목, 누락/0/추가 항목 및 산출비율 표현, 기간 선택, 관리자 설정 값 저장, 일반사용자 메뉴 차단 PASS. 실제 급여 자료와 비율 등록 0건. ERP 조회 쿼리 연계와 실제 A4 프린터 확인은 후속.
+
+
+### 2026-12-22 — 월간 근태 본인확인 / 합계 / A4 인쇄
+- `portal/attendance-review.js`, `portal/attendance-review.css`로 월간 근태 모듈 분리. 연차(승인된 해당월 날짜, 연차 1일, 오전/오후 반차 각 0.5일, 예정 포함), 연장시간(ERP 원천), 특근시간(1.5·2.0·2.5의 실제 시간 합계) 상단 우측 및 인쇄에 표시. ERP 미제공은 — 또는 미연계, 실제 0은 0, 일부 시간은 등록분과 완전등록 일수 표시.
+- 본인확인: 로그인 사원과 선택 월의 현재 표시 내역만 기록, 관리자도 대리 확인 불가. 서버 스냅샷 해시 및 기록시각 보관, 자료 수정/취소/ERP 추가 시 재확인, 동일 조회 중복 확인 무기록. ERP 미연계 및 진행 중 월은 현재 표시 범위만 확인하며 미래 월 확인 불가. 확인은 근태 결재·급여 확정·ERP 전송을 발생시키지 않는다.
+- DB migration `20261222114035_hr_monthly_attendance_self_review.sql`: private `hr_work.attendance_actuals` (ERP 일별 실적, NULL 미제공/0 명시값) 및 append-only `hr_work.attendance_confirmations` (스냅샷 포함), 본인/관리자 읽기 RPC와 본인 전용 확인 RPC 신설. 기존 근태 조회 API 보존.
+- 롤백 SQL 합성시험: 31일, 연차 1+0.5+0.5, 연장 2.5, 특근 4, 미연계 null, 중복확인 차단, 변경 후 재확인, 관리자 타인 조회 가능/타인 확인 불가, 일반 사용자 타인 조회 차단, anon 차단 PASS. 테스트 확인 및 실적 0건으로 rollback.
+- 권한 검토: private tables RLS 및 클라이언트 권한 차단, public RPC authenticated 실행은 의도된 계약이며 내부 actor 및 대상 범위를 검증한다. Advisor의 의도된 경고와 기존 범위 외 경고는 별도.
+- 인쇄: A4 portrait named page, 인쇄 시 선택/버튼/중복 제목 제거, 31일 행 높이 5.65mm, 합계/본인확인 상태/일시 포함. 합성 31일 HTML을 실제 Chromium PDF로 검증하는 별도 GitHub Actions workflow 추가; 실제 계정 및 프린터는 별도 확인.
