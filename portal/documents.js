@@ -91,16 +91,17 @@ async function certificateApply(){
   add(p,'h2','내 발급 신청');
   renderDocumentTable(p,(await rpc('hr_portal_documents')).filter(d=>d.is_owner&&certificateKinds.includes(d.category)),()=>portalNavigate('cert'));
 }
-async function approvalInbox(){
+async function approvalInbox({filter:initialFilter='all'}={}){
   const p=panel('전자결재함');p.classList.add('documents-module');
   const docs=await rpc('hr_portal_documents');
   const filter=formField(p,'조회 구분','select');
   for(const [value,label] of [['all','전체'],['pending','결재 대기'],['mine','내 신청'],['attendance','근태']])option(filter,value,label);
+  filter.value=['all','pending','mine','attendance'].includes(initialFilter)?initialFilter:'all';
   const result=add(p,'div');
   function draw(){
     result.replaceChildren();
     const visible=docs.filter(d=>({all:true,pending:d.can_decide,mine:d.is_owner,attendance:d.category==='근태'})[filter.value]);
-    renderDocumentTable(result,visible,()=>portalNavigate('inbox'));
+    renderDocumentTable(result,visible,()=>portalNavigate('inbox',{filter:filter.value}));
   }
   filter.onchange=draw;draw();
 }
