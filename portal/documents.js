@@ -1,7 +1,7 @@
 const rpc=(name,data={})=>request('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(data)});
 async function documents(){
-  const p=panel('근태 · 제증명 결재');
-  const form=add(p,'form');form.className='fields';
+  const p=panel('근태 · 제증명 결재');p.classList.add('documents-module');
+  const form=add(p,'form');form.className='fields attendance-form';
   const kind=add(add(form,'label','신청 구분'),'select');
   ['근태','재직증명서','경력증명서'].forEach(k=>kind.add(new Option(k,k)));
   const attendanceLabel=add(form,'label','근태 종류');const attendance=add(attendanceLabel,'select');
