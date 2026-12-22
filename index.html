@@ -1,29 +1,5 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>대성스틸 · 임직원 마이홈 시연</title>
-<link rel="stylesheet" href="css/app.css"><header><div class="brand"><i class="mark" aria-hidden="true"></i><strong>대성스틸</strong><span>임직원 포털</span><a class="account-control" href="portal/#login" aria-label="마이페이지 로그인" title="마이페이지 로그인"><span class="account-glyph" aria-hidden="true"></span></a></div></header><div class="layout"><aside><strong>시연 메뉴</strong><nav id="navigation" aria-label="직원 서비스"></nav></aside><main><div id="demoBar" hidden><strong>가상 데이터 시연</strong><span id="identity"></span><select id="persona" aria-label="시연 역할"></select></div><p role="status" id="msg"></p>
-<section id="login"><h1>사번 로그인</h1><form id="loginForm"><label>사번<input id="emp" required autocomplete="username"></label><label>비밀번호<input type="password" id="pw" required autocomplete="current-password"></label><button>로그인</button></form></section>
-<section id="change" hidden><h1>최초 비밀번호 변경</h1><form id="changeForm"><label>시험용 본인확인 코드<input id="proof" required></label><label>새 비밀번호 (10자 이상)<input id="newpw" minlength="10" maxlength="128" type="password" required></label><button>변경 후 다시 로그인</button></form></section>
-<section id="home" hidden><div class="heading"><h1 id="who"></h1><div class="tools"><button class="alt" onclick="refresh()">새로고침</button><button class="alt" onclick="act('logout')">로그아웃</button></div></div><div id="metrics" class="metrics"></div></section>
-<section id="apply" hidden><h2>근태신청</h2><div class="fields"><label>시작일(From)<input id="day" type="date" required></label><label>종료일(To)<input id="dayTo" type="date" required></label><label>구분<select id="kind"><optgroup label="연차 차감"><option value="연차">연차휴가</option><option value="월차휴가">월차휴가</option><option value="반반차">반반차휴가</option><option value="오전 반차">반차휴가 (오전)</option><option value="오후 반차">반차휴가 (오후)</option></optgroup><optgroup label="일반 근태"><option value="공휴일">공휴일</option><option value="보건휴가">보건휴가</option><option value="숙직">숙직</option><option value="당직">당직</option><option value="산재병가">산재병가</option><option value="유급휴가">유급휴가</option><option value="무급휴가">무급휴가</option><option value="사외근무">사외근무</option><option value="공상">공상</option><option value="결근">결근</option><option value="무단결근">무단결근</option><option value="교육/훈련">교육/훈련</option><option value="휴직">휴직</option><option value="병가">병가</option><option value="주5무급">주5무급</option><option value="무급">무급</option><option value="육아휴직">육아휴직</option><option value="출산유급">출산유급</option><option value="출산무급">출산무급</option><option value="출장">출장</option><option value="교육">교육</option><option value="훈련">훈련</option></optgroup><optgroup label="전자결재 항목 · ERP 매핑 확인"><option value="유급">유급 (Wego)</option><option value="유급휴직">유급휴직</option><option value="무급휴직">무급휴직</option><option value="산재">산재 (Wego)</option><option value="지각">지각</option><option value="조퇴">조퇴</option><option value="외출">외출</option><option value="특별무급">특별무급</option><option value="산휴(유급)">산휴(유급)</option><option value="산휴(무급)">산휴(무급)</option><option value="하계휴가">하계휴가</option><option value="복직">복직</option><option value="지문미인식사유서">지문미인식사유서</option></optgroup></select></label></div><div class="range-info"><strong id="dayCount">사용일수</strong><small>실제 사용일을 확인하고 휴무일·공휴일은 선택 해제하세요.</small><div class="date-options" id="dayChoices" hidden></div></div><label class="attendance-reason">사유<textarea id="attendanceReason" rows="3" maxlength="500" placeholder="근태 신청 사유를 입력하세요." required></textarea></label><h3>결재선</h3><div id="steps"></div><div class="actions"><button class="alt" id="editRoute">결재선 편집</button><button id="submit">근태 상신</button></div></section>
-<section id="inbox" hidden><h2>내 결재함 · 신청 내역</h2><div id="docs"></div></section><div id="workspace"></div></main></div><dialog id="editor" aria-labelledby="routeTitle"><div class="edHead"><h2 id="routeTitle">결재선 편집</h2><button id="cancelRoute" class="alt">닫기</button></div><div class="edCols"><div class="org"><h3>대성스틸 조직도</h3><input type="search" id="findPerson" aria-label="조직도 검색" placeholder="부서 · 이름 · 사번 검색"><div id="tree"></div></div><div class="route"><h3>결재 순서 <small id="count"></small></h3><div class="fixed">작성자 <strong id="author"></strong></div><div id="dropArea"><div id="routeRows"></div><small>직원을 이곳에 끌어 놓거나 이름을 누르세요.</small></div><div class="fixed">최종 승인 <strong>대표이사</strong></div><p id="routeMsg" role="status"></p></div></div><div class="edFoot"><button id="save" class="alt">기본 결재선으로 저장</button><button id="useRoute">이 신청에 적용</button></div></dialog>
-<script src="js/core/state.js"></script>
-<script src="js/data/attendance-codes.js"></script>
-<script src="js/data/demo-roster.js"></script>
-<script src="js/modules/date-range.js"></script>
-<script src="js/services/demo.js"></script>
-<script src="js/services/api.js"></script>
-<script src="js/modules/approval.js"></script>
-<script src="js/core/refresh.js"></script>
-<script src="js/core/navigation.js"></script>
-<script src="js/core/ui.js"></script>
-<script src="js/modules/staff.js"></script>
-<script src="js/modules/dashboard.js"></script>
-<script src="js/modules/leave.js"></script>
-<script src="js/modules/attendance.js"></script>
-<script src="js/modules/pay.js"></script>
-<script src="js/modules/cert.js"></script>
-<script src="js/modules/plan.js"></script>
-<script src="js/modules/news.js"></script>
-<script src="js/modules/alerts.js"></script>
-<script src="js/modules/prefs.js"></script>
-<script src="js/core/render.js"></script>
-<script src="js/main.js"></script></html>
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>대성스틸 임직원 마이홈</title><meta http-equiv="refresh" content="0;url=portal/"><link rel="canonical" href="https://jiondad.github.io/daesung-hr/portal/">
+<script>location.replace(new URL('portal/',document.baseURI).href);</script></head>
+<body><p><a href="portal/">대성스틸 임직원 마이홈으로 이동</a></p></body></html>
