@@ -8,41 +8,80 @@ function openLogin(){
   form.elements.employee_no.focus();
 }
 get('accountButton').onclick=()=>{
+  if(restoringSession)return;
   if(token){if(confirm('로그아웃하시겠습니까?'))logout();return;}
   openLogin();
 };
 async function logout(){
+  clearStoredPortalSession();
   try{if(token)await request('/auth/v1/logout?scope=local',{method:'POST'});}
   finally{reset();openLogin();}
 }
 get('cancelActivation').onclick=()=>{get('activationForm').reset();openLogin();};
-// Every unauthenticated entry opens the login form, with or without a hash.
-openLogin();
 get('credentials').elements.remember.onchange=event=>{if(!event.target.checked)try{localStorage.removeItem('hr.rememberedEmployee');}catch{}};
-window.addEventListener('pageshow',event=>{if(event.persisted){reset();openLogin();}});
+let restoringSession=false;
+function readPortalSession(){
+  try{
+    const data=JSON.parse(sessionStorage.getItem(portalSessionKey)||'null');
+    if(data&&typeof data.access_token==='string'&&Number.isFinite(data.expires_at)&&data.expires_at>Date.now())return data;
+  }catch{}
+  clearStoredPortalSession();return null;
+}
+function persistPortalSession(accessToken,expiresAt){
+  try{sessionStorage.setItem(portalSessionKey,JSON.stringify({access_token:accessToken,expires_at:expiresAt}));}catch{}
+}
+function sessionExpired(){
+  reset();openLogin();get('message').textContent='세션이 만료되었습니다.';
+}
+async function attachPortalSession(user,expiresAt,preferred='home'){
+  if(!user?.id||!token||!Number.isFinite(expiresAt)||expiresAt<=Date.now())throw Error('세션이 만료되었습니다.');
+  const currentEpoch=epoch;
+  clearTimeout(expiry);
+  expiry=setTimeout(sessionExpired,Math.max(0,expiresAt-Date.now()));
+  const [roles,selfRows]=await Promise.all([
+    list('user_roles','select=role&enabled=eq.true&user_id=eq.'+user.id),
+    list('employees','select=id,name,employee_no,termination_date&archived_at=is.null&auth_user_id=eq.'+user.id)
+  ]);
+  const self=selfRows[0];
+  if(currentEpoch!==epoch||roles.length!==1||!self||self.termination_date&&self.termination_date<=todaySeoul())throw Error('인사 계정 또는 권한이 유효하지 않습니다.');
+  portalSession={...self,authId:user.id,role:roles[0].role};
+  persistPortalSession(token,expiresAt);
+  mountPortalMenu();
+  get('accountButton').setAttribute('aria-label','마이페이지 로그아웃');get('accountButton').title='마이페이지 로그아웃';
+  get('login').hidden=true;get('activate').hidden=true;get('portalSidebar').hidden=false;
+  get('portalLayout').classList.remove('signed-out');
+  get('accountButton').setAttribute('aria-expanded','false');
+  const page=portalMenus().some(m=>m[0]===preferred)?preferred:'home';
+  try{await portalNavigate(page);}catch(e){if(portalSession)get('message').textContent='자료를 조회하지 못했습니다. 메뉴를 다시 선택하세요.';}
+}
+async function restorePortalSession(){
+  if(restoringSession)return;
+  const saved=readPortalSession();
+  if(!saved){openLogin();return;}
+  let page='home';try{page=sessionStorage.getItem(portalPageKey)||'home';}catch{}
+  restoringSession=true;
+  reset({preserveSession:true});token=saved.access_token;
+  const submit=get('credentials').querySelector('button');submit.disabled=true;
+  get('message').textContent='로그인 상태 확인 중…';
+  try{
+    const user=await request('/auth/v1/user');
+    await attachPortalSession(user,saved.expires_at,page);
+  }catch(e){reset();openLogin();get('message').textContent='로그인 상태를 확인할 수 없습니다. 다시 로그인하세요.';}
+  finally{restoringSession=false;submit.disabled=false;}
+}
+window.addEventListener('pageshow',event=>{if(event.persisted)restorePortalSession();});
 async function signIn(employee_no,password){
   const email=employee_no+'@hr.daesung.invalid';
   reset();get('message').textContent='';
   try{
     const session=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})});
     token=session.access_token;
-    expiry=setTimeout(()=>{reset();openLogin();get('message').textContent='세션이 만료되었습니다.';},session.expires_in*1000);
-    const roles=await list('user_roles','select=role&enabled=eq.true&user_id=eq.'+session.user.id);
-    const [self]=await list('employees','select=id,name,employee_no&auth_user_id=eq.'+session.user.id);
-    if(roles.length!==1||!self)throw Error('인사 계정 연결이 필요합니다.');
-    get('accountButton').setAttribute('aria-label','마이페이지 로그아웃');get('accountButton').title='마이페이지 로그아웃';
-    portalSession={...self,authId:session.user.id,role:roles[0].role};
-    mountPortalMenu();
-    get('login').hidden=true;
-    get('activate').hidden=true;
-    get('portalSidebar').hidden=false;
-    get('portalLayout').classList.remove('signed-out');
-    get('accountButton').setAttribute('aria-expanded','false');
-    try{await portalNavigate('home');}catch(e){get('message').textContent='마이홈 자료를 조회하지 못했습니다. 메뉴를 다시 선택하세요.';}
+    const expiresAt=session.expires_at?Number(session.expires_at)*1000:Date.now()+Number(session.expires_in)*1000;
+    await attachPortalSession(session.user,expiresAt);
   }catch(e){reset();openLogin();get('message').textContent='사번과 비밀번호 또는 계정 활성화 상태를 확인하세요.';}
 }
 get('credentials').onsubmit=async event=>{
-  event.preventDefault();const form=event.target;
+  event.preventDefault();if(restoringSession)return;const form=event.target;
   const employee_no=form.elements.employee_no.value.trim(),password=form.elements.password.value;
   if(!/^\d{6}$/.test(employee_no))return;
   try{if(form.elements.remember.checked)localStorage.setItem('hr.rememberedEmployee',employee_no);else localStorage.removeItem('hr.rememberedEmployee');}catch{}
@@ -68,3 +107,6 @@ get('activationForm').onsubmit=async event=>{
   }catch(e){get('message').textContent='개별 활성화 코드와 사번을 확인하세요. 이미 변경했다면 새 비밀번호를 사용하세요.';}
   finally{submit.disabled=false;}
 };
+
+// A reload restores only an unexpired access token from this browser tab; never store passwords or refresh tokens.
+openLogin();restorePortalSession();
