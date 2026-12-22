@@ -20,3 +20,6 @@
 .monthly-attendance tr.day-off{color:#a72e32}.monthly-attendance tr.saturday{color:#235fae}
 .notice-body{white-space:pre-wrap}
 @media(max-width:640px){.route-editor-grid,.plan-fields{grid-template-columns:1fr}.plan-fields button{justify-self:end}}
+
+/* Keep the unauthenticated login centered; no empty navigation column. */
+.layout.signed-out{grid-template-columns:minmax(0,1fr)}
