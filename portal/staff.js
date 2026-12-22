@@ -18,7 +18,9 @@ let staffView='active',staffSearch='';
 async function master(){
   if(!portalIsAdmin())throw Error('관리자 권한이 필요합니다.');
   const p=panel('임직원마스터');p.classList.add('employee-master');
-  const [staff,deps,ranks]=await Promise.all([staffList('all'),list('departments','select=id,name&order=name'),list('positions','select=rank,name&order=rank')]);
+  const [staff,deps,ranks,accounts]=await Promise.all([staffList('all'),list('departments','select=id,name&order=name'),list('positions','select=rank,name&order=rank'),staffAccountRequest({action:'admin_status'}).catch(()=>null)]);
+  const accountMap=new Map((accounts||[]).map(a=>[a.employee_id,a]));
+  if(!accounts)add(p,'p','계정 상태를 조회하지 못했습니다. 새로고침 후 다시 시도하세요.');
   const toolbar=add(p,'div');toolbar.className='staffTools staff-master-tools';
   const slabel=add(toolbar,'label','조회 조건'),scope=add(slabel,'select');
   for(const [v,t] of [['active','삭제 제외'],['archived','삭제된 직원'],['all','전체']])scope.add(new Option(t,v));
@@ -37,15 +39,22 @@ async function master(){
       return !needle||terms.includes(needle);
     });
     count.textContent='검색 결과 '+filtered.length+'명 / '+staff.length+'명';
-    const t=table(results,['사번','성명','부서','직급','입사일','권한','상태','관리']);
+    const t=table(results,['사번','성명','부서','직급','입사일','권한','상태','계정 상태','관리']);
     for(const e of filtered){
       const row=t.insertRow(),state=e.archived_at?'삭제':e.termination_date&&e.termination_date<=todaySeoul()?'퇴직':'재직';
       [e.employee_no,e.name,deps.find(d=>d.id===e.department_id)?.name,ranks.find(r=>r.rank===e.position_rank)?.name,e.hire_date,staffRoleLabel[e.intended_role]||'—',state].forEach(v=>add(row,'td',v||'—'));
+      const account=accountMap.get(e.id);
+      add(row,'td',staffAccountLabels[account?.state]||'—');
       const actions=row.insertCell();actions.className='staff-actions';
       const protectedTarget=e.id===portalSession.id||e.intended_role==='super_admin'||portalSession.role==='admin'&&e.intended_role==='admin';
       if(!e.archived_at){
         button(actions,'수정',()=>editEmployee(e,deps,ranks)).className='alt';
         if(!protectedTarget)button(actions,'삭제',()=>archiveEmployee(e,true)).className='staff-remove';
+        if(account?.can_manage&&account.state!=='processing'&&account.state!=='inactive'){
+          const active=['active','disabled'].includes(account.state);
+          const actionLabel=active?'비밀번호 초기화':account.state==='unissued'?'인증키 발급':'인증키 재발급';
+          button(actions,actionLabel,()=>issueStaffPin(e,active)).className='alt';
+        }
       }else if(!protectedTarget)button(actions,'복원',()=>archiveEmployee(e,false)).className='alt';
     }
     if(!filtered.length)add(results,'p','조건에 맞는 임직원이 없습니다.');
@@ -109,4 +118,28 @@ function editEmployee(employee,deps,ranks){
       await master();get('message').textContent=isNew?'등록했습니다.':'수정했습니다.';
     }catch(e){get('message').textContent=e.message;}finally{save.disabled=false;}
   };
+}
+
+const staffAccountLabels={active:'활성화 완료',disabled:'사용 중지',inactive:'이용 불가',unissued:'미발급',legacy:'기존 인증키',pin_issued:'인증키 발급',expired:'유효기간 만료',locked:'시도 제한',processing:'활성화 처리 중'};
+function staffAccountRequest(body){return request('/functions/v1/hr-activate',{method:'POST',body:JSON.stringify(body)});}
+async function issueStaffPin(employee,resetPassword){
+  if(!portalIsAdmin())throw Error('관리자 권한이 필요합니다.');
+  const notice=resetPassword?'기존 계정의 접근을 즉시 중지하고 새 인증키를 발급합니다. 기존 인사·급여·결재 이력은 보존됩니다.':'새 인증키는 24시간 동안 유효하며 기존 인증키는 폐기됩니다.';
+  if(!confirm(employee.employee_no+' · '+employee.name+'\n'+notice+'\n본인에게 직접 전달할 인증키를 발급하시겠습니까?'))return;
+  const result=await staffAccountRequest({action:'admin_issue',employee_id:employee.id,employee_no:employee.employee_no,reset:resetPassword});
+  if(result?.status!=='issued'||!/^\d{6}$/.test(result.pin||'')){
+    const messages={protected:'본인 또는 보호된 관리자 계정은 관리할 수 없습니다.',processing:'활성화 처리 중입니다. 잠시 후 다시 시도하세요.',state_changed:'계정 상태가 변경되었습니다. 새로고침하세요.',wait:'잠시 후 다시 발급해 주세요.',inactive:'퇴직·삭제된 직원은 발급할 수 없습니다.'};
+    throw Error(messages[result?.status]||'인증키를 발급하지 못했습니다.');
+  }
+  const dialog=document.createElement('dialog');dialog.className='staff-pin-dialog';document.body.append(dialog);
+  add(dialog,'h2',employee.employee_no+' · '+employee.name);
+  add(dialog,'p','일회용 인증키 (24시간 유효)');
+  const code=add(dialog,'strong',result.pin);code.style.cssText='display:block;font-size:30px;letter-spacing:5px;text-align:center;padding:12px;background:#e4f1ed;border-radius:5px;color:#14554c';
+  add(dialog,'p','본인에게만 직접 전달하세요. 닫은 후에는 다시 조회할 수 없으며 필요하면 재발급하세요.');
+  const controls=add(dialog,'div');controls.className='staff-actions';
+  button(controls,'복사',async()=>{try{await navigator.clipboard.writeText(result.pin);get('message').textContent='인증키를 복사했습니다.';}catch{get('message').textContent='화면의 인증키를 직접 복사하세요.';}}).className='alt';
+  button(controls,'닫기',()=>dialog.close());
+  dialog.addEventListener('close',()=>{code.textContent='';dialog.remove();master().catch(e=>get('message').textContent=e.message);},{once:true});
+  dialog.style.cssText='max-width:min(350px,90vw);border:1px solid #cedbd8;border-radius:8px;padding:20px;color:#17343b';
+  dialog.showModal();
 }
