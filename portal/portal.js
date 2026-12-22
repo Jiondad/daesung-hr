@@ -8,6 +8,7 @@ function reset() {
   epoch++;
   clearTimeout(expiry);
   token = '';
+  portalSession=null;
   workspace.replaceChildren();
   get('menu').replaceChildren();
   get('login').hidden = true;
@@ -45,6 +46,7 @@ function button(parent,label,action) {
     catch (e) {get('message').textContent=e.message;}
     finally {item.disabled=false;}
   };
+  return item;
 }
 function panel(title) {
   workspace.replaceChildren();
