@@ -23,3 +23,21 @@
 
 /* Keep the unauthenticated login centered; no empty navigation column. */
 .layout.signed-out{grid-template-columns:minmax(0,1fr)}
+
+/* Compact employee master controls */
+.staff-master-tools{margin:12px 0 8px;align-items:flex-end}
+.staff-master-tools label{min-width:100px;margin:0}
+.staff-master-tools input{min-width:170px}
+.staff-master-tools input,.staff-master-tools select{height:30px;min-height:30px;font-size:13px}
+.staff-master-tools button,.staff-actions button,.staff-editor-actions button{min-height:28px;padding:3px 10px;font-size:12px;border-radius:4px}
+.staff-count{font-size:12px;color:var(--muted);margin:0 0 6px}
+.employee-master th,.employee-master td{padding:6px 8px;font-size:12px;white-space:nowrap}
+.staff-actions{display:flex;gap:5px;align-items:center;min-height:34px}
+.staff-actions .staff-remove{background:#fff;color:#a43c42;border-color:#d7b9bb}
+.staff-actions .staff-remove:hover{background:#fff1f1}
+.employee-editor .staffEdit{max-width:630px;gap:9px 12px}
+.employee-editor .staffEdit input,.employee-editor .staffEdit select{height:30px;min-height:30px;font-size:13px}
+.staff-editor-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:6px;margin-top:5px}
+.employee-editor .staffEdit .staff-editor-actions button{grid-column:auto}
+.staff-editor-note{font-size:12px;color:var(--muted);margin-top:8px}
+@media(max-width:520px){.employee-editor .staffEdit{grid-template-columns:1fr}.staff-master-tools{gap:6px}}
