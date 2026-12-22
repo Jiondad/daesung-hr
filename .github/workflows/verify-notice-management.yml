@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'portal/notices.js'
+      - 'portal/notice-files.js'
       - 'portal/notices.css'
       - 'portal/navigation.js'
       - 'portal/dashboard.js'

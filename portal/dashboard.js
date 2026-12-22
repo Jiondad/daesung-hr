@@ -69,7 +69,7 @@ async function portalHome(){
 
   const work=add(p,'div');work.className='home-work-grid';
   const tasks=dashboardPanel(work,'나의 할 일');
-  const planRow=dashboardRow(tasks,'연차 사용계획',()=>portalNavigate('plan'));
+  const planRow=dashboardRow(tasks,'연차사용계획',()=>portalNavigate('plan'));
   const noticeRow=dashboardRow(tasks,'미확인 인사공지',()=>portalNavigate('news'));
   const approvalRow=dashboardRow(tasks,'결재할 문서',()=>portalNavigate('inbox',{filter:'pending'}));
   const documents=dashboardPanel(work,'내 문서');

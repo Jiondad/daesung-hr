@@ -22,3 +22,18 @@
 .notice-actions .notice-remove:hover{background:#fff1f1}
 .notice-empty{padding:12px 0;margin:0;color:var(--muted);font-size:13px}
 @media(max-width:480px){.notice-editor{padding:10px}.notice-row-header{gap:6px}.notice-module .notice-row-actions button{padding:3px 7px}.notice-module .notice-detail summary{font-size:13px}}
+
+/* Private notice files: compact drag-and-drop surface and expiration metadata. */
+.notice-file-picker{min-width:0;display:grid;gap:6px}
+.notice-file-picker h3{font-size:13px;font-weight:500;margin:0}
+.notice-drop-zone{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;min-height:60px;padding:10px;border:1px dashed #a5b8bb;border-radius:5px;background:white;font-size:12px;color:var(--muted)}
+.notice-drop-zone.dragging{border-color:var(--teal);background:#e7f3ee}
+.notice-module .notice-drop-zone button,.notice-module .notice-file-row button{min-height:26px;margin:0;padding:3px 8px;font-size:12px}
+.notice-file-help{margin:0;color:var(--muted);font-size:11px}
+.notice-file-list{display:grid;gap:4px;min-width:0;margin:6px 0}
+.notice-file-list>strong{font-size:12px;font-weight:500}
+.notice-file-row{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;padding:5px 7px;border:1px solid var(--line);background:#fff;border-radius:4px;min-width:0}
+.notice-file-info{display:grid;min-width:0;flex:1;font-size:12px;overflow-wrap:anywhere}
+.notice-file-row small{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.notice-module .notice-file-download{white-space:normal;text-align:left;overflow-wrap:anywhere;max-width:100%;font-weight:400}
+@media(max-width:480px){.notice-file-row small{flex-basis:100%}.notice-drop-zone{min-height:54px}}

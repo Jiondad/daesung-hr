@@ -2,7 +2,7 @@
 let portalSession=null;
 const commonPortalMenus=[
  ['home','마이홈',portalHome],['leave','연차현황',personalLeave],['attendance','근태현황',monthlyAttendance],
- ['apply','근태신청',attendanceApply],['inbox','전자결재함',approvalInbox],['plan','사용촉진·계획',leavePlans],
+ ['apply','근태신청',attendanceApply],['inbox','전자결재함',approvalInbox],['plan','연차사용계획',leavePlans],
  ['pay','급여명세서',payroll],['cert','제증명서',certificateApply],['news','인사공지',notices],
  ['settings','개인설정',personalSettings]
 ];
@@ -34,8 +34,8 @@ function statTiles(p,items){
 }
 const leaveValue=value=>value==null?'미등록':Number(value).toLocaleString('ko-KR',{maximumFractionDigits:2})+'일';
 async function leavePlans(){
-  const p=panel('사용촉진·계획');
-  add(p,'p','개인 연차 사용 예정일을 관리합니다. 회사의 공식 사용촉진 통지 자료는 아직 연계되지 않았습니다.');
+  const p=panel('연차사용계획');
+  add(p,'p','개인 연차 사용 예정일을 관리합니다. 연차 사용촉진 안내는 인사공지에서 확인할 수 있습니다.');
   const [l]=await rpc('hr_my_leave');
   const year=Number(todaySeoul().slice(0,4));
   const form=add(p,'form');form.className='plan-fields';
