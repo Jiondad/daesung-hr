@@ -1,4 +1,4 @@
-name: Deploy HR demo to GitHub Pages
+name: Deploy Daesung HR
 
 on:
   push:
