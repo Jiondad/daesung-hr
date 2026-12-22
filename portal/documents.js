@@ -1,49 +1,131 @@
 const rpc=(name,data={})=>request('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(data)});
-async function documents(){
-  const p=panel('근태 · 제증명 결재');p.classList.add('documents-module');
+const certificateKinds=['재직증명서','경력증명서'];
+const attendanceKinds=['연차휴가','보건휴가','사외근무','교육/훈련','오전 반차','오후 반차'];
+const restrictedKinds=new Set(['연차휴가','보건휴가','오전 반차','오후 반차']);
+const todaySeoul=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+function formField(parent,label,type){
+  const host=add(parent,'label',label);
+  return add(host,type);
+}
+function option(select,value,label=value){select.add(new Option(label,value));}
+async function routeDescription(parent){
+  const [route,org]=await Promise.all([rpc('hr_my_approval_route'),rpc('hr_organization')]);
+  const names=new Map((org?.employees||[]).map(e=>[e.id,e.name]));
+  const line=add(parent,'p',portalSession.name+(route.length?' → '+route.map(id=>names.get(id)||'미등록').join(' → '):' · 결재선 미등록'));
+  line.className='approval-line';
+  return route;
+}
+async function attendanceApply(){
+  const p=panel('근태신청');p.classList.add('documents-module');
   const form=add(p,'form');form.className='fields attendance-form';
-  const kind=add(add(form,'label','신청 구분'),'select');
-  ['근태','재직증명서','경력증명서'].forEach(k=>kind.add(new Option(k,k)));
-  const attendanceLabel=add(form,'label','근태 종류');const attendance=add(attendanceLabel,'select');
-  ['연차휴가','보건휴가','사외근무','교육/훈련','오전 반차','오후 반차'].forEach(k=>attendance.add(new Option(k,k)));
-  kind.onchange=()=>{attendanceLabel.hidden=kind.value!=='근태';};
-  const date=add(add(form,'label','시작일(From)'),'input');date.type='date';date.required=true;
-  const endLabel=add(form,'label','종료일(To)');const end=add(endLabel,'input');end.type='date';end.required=true;
-  const options=add(form,'div');options.className='range-info';const amount=add(options,'strong');add(options,'small','실제 사용일을 확인하고 휴무일·공휴일은 선택 해제하세요.');const choices=add(options,'div');choices.className='date-options';
-  const range=dateRangeController(date,end,choices,amount,()=>attendance.value.includes('반차')?0.5:1);
-  attendance.onchange=range.summarize;
-  kind.onchange=()=>{const isAttendance=kind.value==='근태';attendanceLabel.hidden=!isAttendance;endLabel.hidden=!isAttendance;options.hidden=!isAttendance;end.required=isAttendance;};
-  const reasonLabel=add(form,'label','사유 / 증명서 용도·제출처');reasonLabel.className='attendance-reason';
-  const detail=add(reasonLabel,'textarea');detail.rows=3;
-  detail.required=true;detail.maxLength=500;
-  const submit=add(form,'button','상신');
+  const attendance=formField(form,'근태 종류','select');
+  attendanceKinds.forEach(k=>option(attendance,k));
+  const from=formField(form,'시작일(From)','input'),to=formField(form,'종료일(To)','input');
+  for(const field of [from,to]){field.type='date';field.required=true;}
+  const info=add(form,'div');info.className='range-info';
+  const count=add(info,'strong'),hint=add(info,'small','근무달력에 따라 실제 신청일을 확인하세요.');
+  const choices=add(info,'div');choices.className='date-options';
+  const range=dateRangeController(from,to,choices,count,()=>attendance.value.includes('반차')?0.5:1);
+  const reason=formField(form,'사유','textarea');reason.parentElement.className='attendance-reason';reason.rows=3;reason.required=true;reason.maxLength=500;
+  const routeHost=add(form,'div');routeHost.className='route-preview';
+  add(routeHost,'strong','결재선');
+  const route=await routeDescription(routeHost);
+  button(routeHost,'결재선 편집',()=>approvalRouteEditor('apply'));
+  const submit=add(form,'button','근태 상신');
+  let requestKey=crypto.randomUUID(),version=0,busy=false,calendarReady=false;
+  form.oninput=()=>{requestKey=crypto.randomUUID();};
+  async function updateCalendar(){
+    const seq=++version;
+    calendarReady=false;submit.disabled=true;
+    if(!calendarDates(from.value,to.value).length){hint.textContent='기간을 확인하세요.';return;}
+    hint.textContent='근무달력 확인 중';
+    try{
+      const days=await rpc('hr_workdays',{p_from:from.value,p_to:to.value});
+      if(seq!==version||!p.isConnected)return;
+      const map=new Map(days.map(d=>[d.work_date,d]));
+      const boxes=Array.from(choices.querySelectorAll('input'));
+      if(!boxes.length||boxes.some(b=>!map.has(b.value)))throw Error('달력 누락');
+      const restricted=restrictedKinds.has(attendance.value);
+      for(const b of boxes){
+        const day=map.get(b.value);
+        b.checked=day.is_workday;b.disabled=restricted&&!day.is_workday;
+        b.parentElement.lastChild.textContent=b.value+' · '+day.label;
+        b.onchange=()=>{range.summarize();requestKey=crypto.randomUUID();submit.disabled=busy||!route.length||!range.selected().length;};
+      }
+      choices.hidden=boxes.length===1&&boxes[0].checked;
+      range.summarize();calendarReady=true;
+      hint.textContent='등록된 근무달력 기준 · 휴무일 자동 제외';
+      submit.disabled=busy||!route.length||!range.selected().length;
+    }catch(e){if(seq===version)hint.textContent='근무달력을 조회하지 못했습니다. 날짜를 다시 선택하세요.';}
+  }
+  from.addEventListener('change',updateCalendar);to.addEventListener('change',updateCalendar);attendance.addEventListener('change',updateCalendar);
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(!calendarReady||busy||!route.length||!range.selected().length||!reason.value.trim())return;
+    busy=true;submit.disabled=true;
+    try{
+      await rpc('hr_submit_range',{p_key:requestKey,p_kind:'근태',p_dates:range.selected(),p_description:reason.value.trim(),p_attendance:attendance.value});
+      await portalNavigate('inbox');get('message').textContent='근태를 상신했습니다.';
+    }catch(e){get('message').textContent='상신할 수 없습니다. 결재선·잔여연차·신청일·사유를 확인하세요.';}
+    finally{busy=false;submit.disabled=!calendarReady||!route.length||!range.selected().length;}
+  };
+  await updateCalendar();
+}
+async function certificateApply(){
+  const p=panel('제증명서');p.classList.add('documents-module');
+  const form=add(p,'form');form.className='fields attendance-form';
+  const kind=formField(form,'증명서 종류','select');certificateKinds.forEach(k=>option(kind,k));
+  const date=formField(form,'신청일','input');date.type='date';date.value=todaySeoul();date.required=true;
+  const reason=formField(form,'용도 및 제출처','textarea');reason.parentElement.className='attendance-reason';reason.required=true;reason.maxLength=500;
+  const routeHost=add(form,'div');routeHost.className='route-preview';add(routeHost,'strong','결재선');
+  const route=await routeDescription(routeHost);
+  button(routeHost,'결재선 편집',()=>approvalRouteEditor('cert'));
+  const submit=add(form,'button','발급 신청');submit.disabled=!route.length;
   let key=crypto.randomUUID();form.oninput=()=>{key=crypto.randomUUID();};
   form.onsubmit=async event=>{
     event.preventDefault();submit.disabled=true;
-    try{
-      const days=kind.value==='근태'?range.selected():[date.value];
-      if(!days.length)throw Error('사용일자를 선택하세요.');
-      await rpc('hr_submit_range',{p_key:key,p_kind:kind.value,p_dates:days,p_description:detail.value,p_attendance:kind.value==='근태'?attendance.value:null});
-      await documents();get('message').textContent='상신했습니다.';
-    }catch(e){get('message').textContent='상신하지 못했습니다. 결재선 등록 상태와 신청 내역을 확인하세요.';}
-    finally{submit.disabled=false;}
+    try{await rpc('hr_submit_range',{p_key:key,p_kind:kind.value,p_dates:[date.value],p_description:reason.value.trim(),p_attendance:null});await portalNavigate('cert');get('message').textContent='증명서를 상신했습니다.';}
+    catch(e){get('message').textContent='증명서 신청 정보를 확인하세요.';}
+    finally{submit.disabled=!route.length;}
   };
-  const docs=await rpc('hr_documents_range');
-  const t=table(p,['기준일','신청 구분','내용','상태','처리']);
-  for(const d of docs){
-    const row=t.insertRow();[selectedPeriod(d.work_dates),d.kind,d.description,d.status].forEach(v=>add(row,'td',v));
-    const actions=row.insertCell();
-    if(d.can_decide)for(const [label,approve] of [['승인',true],['반려',false]])button(actions,label,async()=>{
-      await rpc('hr_decide',{p_id:d.id,p_approve:approve});await documents();
-    });
-    if(d.can_print)button(actions,'증명서 출력',async()=>{
-      const [c]=await rpc('hr_certificate',{p_id:d.id});
-      if(!c)throw Error('출력 권한을 확인하세요.');
-      const sheet=panel(c.kind);
-      for(const [label,value] of [['문서번호',c.document_no],['성명',c.name],['사번',c.employee_no],['입사일',c.hire_date],['퇴사일',c.termination_date],['용도 및 제출처',c.purpose],['최종승인일',c.approved_at.slice(0,10)]])
-        if(value)add(sheet,'p',label+'　'+value);
-      sheet.classList.add('printMe');document.body.classList.add('printing');
-      try{window.print();}finally{document.body.classList.remove('printing');await documents();}
-    });
+  add(p,'h2','내 발급 신청');
+  renderDocumentTable(p,(await rpc('hr_portal_documents')).filter(d=>d.is_owner&&certificateKinds.includes(d.category)),()=>portalNavigate('cert'));
+}
+async function approvalInbox(){
+  const p=panel('전자결재함');p.classList.add('documents-module');
+  const docs=await rpc('hr_portal_documents');
+  const filter=formField(p,'조회 구분','select');
+  for(const [value,label] of [['all','전체'],['pending','결재 대기'],['mine','내 신청'],['attendance','근태']])option(filter,value,label);
+  const result=add(p,'div');
+  function draw(){
+    result.replaceChildren();
+    const visible=docs.filter(d=>({all:true,pending:d.can_decide,mine:d.is_owner,attendance:d.category==='근태'})[filter.value]);
+    renderDocumentTable(result,visible,()=>portalNavigate('inbox'));
   }
+  filter.onchange=draw;draw();
+}
+function renderDocumentTable(p,docs,refresh){
+  if(!docs.length){add(p,'p','조회된 문서가 없습니다.');return;}
+  const t=table(p,['신청자','기간','구분','사유 / 용도','상태','처리']);
+  for(const d of docs){
+    const row=t.insertRow();
+    [d.owner_name+' · '+d.owner_no,selectedPeriod(d.work_dates),d.kind,d.description,[d.status,d.erp_status].filter(Boolean).join(' · ')].forEach(v=>add(row,'td',v));
+    const actions=row.insertCell();
+    if(d.can_decide)for(const [label,approve] of [['승인',true],['반려',false]])button(actions,label,async()=>{await rpc('hr_decide',{p_id:d.id,p_approve:approve});await refresh();});
+    if(d.can_cancel)button(actions,'취소',async()=>{
+      const reason=prompt('취소 사유를 입력하세요.');
+      if(reason===null)return;
+      if(!reason.trim()||reason.length>500)throw Error('취소 사유를 1~500자로 입력하세요.');
+      await rpc('hr_cancel_request',{p_id:d.id,p_reason:reason.trim()});await refresh();
+    });
+    if(d.can_print)button(actions,'출력',()=>printApprovedCertificate(d.id,refresh));
+  }
+}
+async function printApprovedCertificate(id,refresh){
+  const [c]=await rpc('hr_certificate',{p_id:id});
+  if(!c)throw Error('출력 권한을 확인하세요.');
+  const sheet=panel(c.kind);
+  for(const [label,value] of [['문서번호',c.document_no],['성명',c.name],['사번',c.employee_no],['입사일',c.hire_date],['퇴사일',c.termination_date],['용도 및 제출처',c.purpose],['최종승인일',c.approved_at?.slice(0,10)]])if(value)add(sheet,'p',label+'　'+value);
+  sheet.classList.add('printMe');document.body.classList.add('printing');
+  try{window.print();}finally{document.body.classList.remove('printing');await refresh();}
 }
