@@ -1,0 +1,81 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>Portal session restore regression</title>
+<script>
+const mode=new URLSearchParams(location.search).get('mode')||'valid';
+sessionStorage.clear();
+if(mode==='valid'||mode==='invalid'||mode==='expired'){
+  sessionStorage.setItem('hr.portal.session.v1',JSON.stringify({access_token:'synthetic-test-token',expires_at:Date.now()+(mode==='expired'?-1000:60000)}));
+  sessionStorage.setItem('hr.portal.page.v1','alerts');
+}
+</script><script src="../portal/session-init.js"></script>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"></head>
+<body><header><button id="accountButton">계정</button></header><div class="layout signed-out" id="portalLayout"><aside id="portalSidebar" hidden><nav id="menu"></nav></aside><main>
+<p id="message" role="status"></p><p id="portalRestoreStatus" role="status">로그인 상태 확인 중…</p>
+<section id="login" class="module"><form id="credentials"><input name="employee_no"><input name="password" type="password"><input name="remember" type="checkbox"><button>로그인</button></form></section>
+<section id="activate" class="module" hidden><form id="activationForm"><input name="employee_no"><input name="activation_code"><button>변경</button><button id="cancelActivation" type="button">취소</button></form></section><div id="workspace"></div></main></div>
+<script>
+const loginElement=document.getElementById('login');
+const visible=e=>getComputedStyle(e).display!=='none';
+const initialVisible=visible(loginElement);
+const initialIndicator=visible(document.getElementById('portalRestoreStatus'));
+let portalSession=null;
+function todaySeoul(){return '2026-12-22';}
+function leaveValue(v){return v==null?'미등록':v+'일';}
+function portalMenus(){return [['home','마이홈'],['leave','연차현황']];}
+function mountPortalMenu(){document.getElementById('menu').textContent='마이홈';}
+let restoredPage=null;
+async function portalNavigate(page){restoredPage=page;document.getElementById('workspace').textContent='TEST HOME';}
+function rpc(n,a){if(n==='hr_leave_usage_summary')return Promise.resolve([{opening:25,used:15,balance:10,as_of:'2026-01-01'}]);throw Error('Unexpected RPC');}
+const annualEvents=[
+{id:'import',effective_date:'2026-12-22',event_type:'use',days:-15,source_key:'opening-import-test',reason:'개별 사용일 미제공'},
+{id:'a',effective_date:'2026-03-01',event_type:'use',days:-0.5,source_key:'hr-request:a',reason:'오전 반차'},
+{id:'b',effective_date:'2026-03-01',event_type:'use',days:-0.5,source_key:'hr-request:b',reason:'오후 반차'},
+{id:'c',effective_date:'2026-03-01',event_type:'reversal',days:0.5,source_key:'hr-cancel:b',reason:'취소'},
+{id:'d',effective_date:'2026-12-28',event_type:'use',days:-1,source_key:'hr-request:d',reason:'연차휴가'}
+];
+let queriedAnnual=false;
+window.fetch=async url=>{
+  await new Promise(r=>setTimeout(r,70));
+  let data;
+  if(url.includes('/auth/v1/user')){
+    if(mode==='invalid')return new Response('{}',{status:401});
+    data={id:'TEST_AUTH_ID'};
+  }else if(url.includes('/user_roles?'))data=[{role:'employee'}];
+  else if(url.includes('/employees?'))data=[{id:'TEST_EMPLOYEE_ID',employee_no:'000000',name:'테스트',termination_date:null}];
+  else if(url.includes('/leave_events?')){
+    queriedAnnual=url.includes('employee_id=eq.TEST_EMPLOYEE_ID')&&url.includes('effective_date=gte.2026-01-01')&&url.includes('effective_date=lt.2027-01-01');
+    data=annualEvents;
+  }else throw Error('Unexpected network request');
+  return new Response(JSON.stringify(data),{status:200});
+};
+</script><script src="../portal/portal.js"></script><script src="../portal/leave-status.js"></script><script src="../portal/auth.js"></script>
+<script>
+const duringVisible=visible(loginElement);
+const duringIndicator=visible(document.getElementById('portalRestoreStatus'));
+function assert(ok,msg){if(!ok)throw Error(msg);}
+async function test(){
+  if(mode==='valid'||mode==='invalid'){
+    assert(!initialVisible&&!duringVisible&&initialIndicator&&duringIndicator,'login flash while restoring');
+  }else assert(initialVisible&&duringVisible&&!initialIndicator&&!duringIndicator,'cold/expired login should display');
+  await new Promise(r=>setTimeout(r,300));
+  if(mode==='valid'){
+    assert(!visible(loginElement)&&!visible(document.getElementById('portalRestoreStatus'))&&!document.getElementById('portalSidebar').hidden,'valid restore');
+    assert(restoredPage==='home','removed alerts page must fall back to home');
+    await personalLeave();
+    assert(queriedAnnual,'wrong annual/date scope');
+    const cards=[...document.querySelectorAll('.leave-status-card strong')].map(e=>e.textContent);
+    assert(cards.join(',')==='25일,15일,10일','card values');
+    const rows=[...document.querySelectorAll('.leave-date-table tr')];
+    assert(rows.length===3&&rows[1].cells[0].textContent==='2026-03-01'&&rows[1].cells[2].textContent==='0.5일'&&rows[2].textContent.includes('사용예정'),'dates, half day, cancellation, future');
+    assert(document.querySelector('.leave-import-box').textContent.includes('15일')&&!rows.some(r=>r.cells[0].textContent==='2026-12-22'),'legacy date not misrepresented');
+    reset({preserveSession:true});
+    assert(!visible(loginElement)&&visible(document.getElementById('portalRestoreStatus')),'bfcache preserve mask');
+    await restorePortalSession();
+    assert(!visible(loginElement)&&!document.getElementById('portalSidebar').hidden,'restore after pagehide');
+  }else{
+    assert(visible(loginElement)&&!visible(document.getElementById('portalRestoreStatus')),'failed/expired/cold login');
+    assert(!portalSession,'no authenticated session');
+  }
+  document.body.dataset.portalTest='PASS';
+}
+test().catch(e=>{document.body.dataset.portalTest='FAIL';document.body.dataset.testError=e.message;});
+</script></body></html>
