@@ -1,0 +1,20 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>Payroll portrait print regression</title>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/pay.css"></head>
+<body class="printing pay-printing"><header><div class="brand">테스트 포털</div></header><div class="layout"><aside>메뉴</aside><main><p id="message"></p><div id="workspace"><section class="module pay-module printMe"><h1>급여명세서</h1><div class="pay-controls"><button>인쇄 / PDF</button></div><div class="pay-preview" id="report"></div></section></div></main></div>
+<script>
+function add(parent,tag,value){const e=document.createElement(tag);e.textContent=value||'';parent.append(e);return e;}
+const portalSession={employee_no:'000000',name:'테스트 사원'};
+</script><script src="../portal/pay-rates.js"></script><script src="../portal/pay.js"></script>
+<script>
+const filled=new URLSearchParams(location.search).has('filled');
+const rates=Object.fromEntries(payRateFields.map(([k])=>[k,1]));
+rates.effective_from='2000-01-01';
+const detail={pay_month:'2000-01',department_name:'시험부서',birth_date:'2000-01-01',opening_leave:2,used_leave:1,remaining_leave:1,work_days:20,work_hours:160,overtime_hours:8,overnight_hours:0,night_hours:0,special_15_hours:1,special_20_hours:2,special_25_hours:0,absence_unpaid_days:0,late_early_out:'0 / 0 / 0',gross_pay:17000,taxable_total:17000,nontaxable_total:0,deduction_total:1500};
+const statement={pay_date:'2000-02-01',statement_details:detail,earnings:payEarnings.map((label,i)=>({label,amount:1000,basis:i>=4&&i<=9?'시간 × 기준 시급 × 비율':''})),deductions:payDeductions.map((label,i)=>({label,amount:100,basis:i<6?'기준 금액 × 비율':''})),net_pay:15500};
+const report=payStatement(document.getElementById('report'),filled?statement:null,rates,!filled);
+const rows=report.querySelectorAll('.pay-table-block tbody tr');
+if(rows.length!==32||!report.querySelector('.pay-person')||!report.querySelector('.pay-net')||!report.querySelector('.pay-notes')||!report.textContent.includes('산출방식 안내'))throw Error('Statement layout missing items');
+if(filled&&!report.textContent.includes('15,500'))throw Error('Populated statement missing value');
+if(!filled&&!report.textContent.includes('양식 미리보기'))throw Error('Preview state missing');
+document.body.dataset.payrollTest='PASS';
+</script></body></html>
