@@ -20,3 +20,6 @@
 
 ## 검증 / 운영 제한
 `python -m unittest discover -s tests -v`는 합성 Oracle 거래 모형 검증. GitHub Actions는 별도의 PostgreSQL 컨테이너에서 전용 role·취소 가드·스냅샷·ACK/재시도 검증. 운영 데이터/크리덴셜은 사용하지 않는다. 실제 Oracle 호출/운영 Supabase 스키마 설치/실제 서비스 설치는 사내망 접근 및 DBA 확정 전 금지. 배포 후 보류/실패 재처리·취소는 영수증과 실제 ERP 행 상태를 먼저 확인하고 관리자 전용 기능으로 확장해야 함. 수기 삭제는 ERP 운영자의 별도 업무.
+
+## Web/CRM Windows 서버 연결 사전진단
+설치 대상으로 기존 ERP 연결 Web/CRM Windows 서버를 확정했다. 운영 브리지 설치 전에 [Windows 읽기 전용 진단](windows/README.md)을 실행해 실제 Oracle 버전, 필수 컬럼, 문자셋, 제약/인덱스, 트리거, E_DILIG 13개 코드를 확인한다. `oracle_preflight.py`는 Oracle 조회만 수행하고 기존 전송 모듈이나 Supabase에는 연결하지 않는다. 진단 JSON에는 접속 주소·계정·비밀번호·직원 및 근태 행이 포함되지 않는다. 진단 결과를 확인하기 전에는 설치 SQL이나 상주 서비스를 가동하지 않는다.
