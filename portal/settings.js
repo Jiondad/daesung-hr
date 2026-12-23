@@ -1,10 +1,12 @@
-async function approvalRouteEditor(back='settings'){
+async function approvalRouteEditor(back='settings',returnOptions={}){
   const p=panel('기본 결재선 편집');
-  const [org,initial]=await Promise.all([rpc('hr_organization'),rpc('hr_my_approval_route')]);
+  const [org,members]=await Promise.all([rpc('hr_organization'),rpc('hr_my_route_members')]);
+  if(!members||!Array.isArray(members.approvers)||!Array.isArray(members.references))throw Error('결재선 정보를 조회할 수 없습니다.');
+  const initial=members.approvers,initialRefs=members.references;
   if(!org)throw Error('조직도를 조회할 수 없습니다.');
   const departments=orderEmployeeDepartments(org.departments||[]);
   const employees=orderEmployeesByDepartment(org.employees,employeeDepartmentLookup(departments));
-  const selected=initial.slice(),byId=new Map(employees.map(e=>[e.id,e]));
+  const selected=initial.slice(),references=initialRefs.slice(),byId=new Map(employees.map(e=>[e.id,e]));
   const layout=add(p,'div');layout.className='route-editor-grid';
   const tree=add(layout,'div');tree.className='route-org';
   const search=formField(tree,'조직도 검색','input');search.type='search';
@@ -12,6 +14,8 @@ async function approvalRouteEditor(back='settings'){
   const right=add(layout,'div');right.className='route-order';
   add(right,'h2','결재 순서');add(right,'p','기안자 · '+portalSession.name);
   const order=add(right,'div');
+  add(right,'h2','참조자');add(right,'p','근태신청 진행 알림을 받으며 승인·반려 권한은 없습니다.');
+  const refOrder=add(right,'div');
   function renderOrder(){
     order.replaceChildren();
     if(!selected.length)add(order,'p','결재자를 추가하세요.');
@@ -23,6 +27,13 @@ async function approvalRouteEditor(back='settings'){
       if(index<selected.length-1)button(buttons,'↓',()=>{[selected[index+1],selected[index]]=[selected[index],selected[index+1]];renderOrder();});
       button(buttons,'삭제',()=>{selected.splice(index,1);renderOrder();renderTree();});
     });
+    refOrder.replaceChildren();
+    if(!references.length)add(refOrder,'p','지정된 참조자 없음');
+    references.forEach((id,index)=>{
+      const row=add(refOrder,'div');row.className='routeRow reference-row';
+      add(row,'span',byId.get(id)?.name||'미등록');
+      button(row,'삭제',()=>{references.splice(index,1);renderOrder();renderTree();}).className='alt';
+    });
   }
   function renderTree(){
     branches.replaceChildren();
@@ -32,19 +43,27 @@ async function approvalRouteEditor(back='settings'){
       if(!people.length)continue;
       const branch=add(branches,'details');branch.open=true;add(branch,'summary',dept.name);
       for(const e of people){
-        const b=button(branch,e.name+(e.id===portalSession.id?' (본인)':!e.can_approve?' (계정 미활성)':''),()=>{if(!selected.includes(e.id)){selected.push(e.id);renderOrder();renderTree();}});
-        b.className='employee';b.disabled=e.id===portalSession.id||!e.can_approve||selected.includes(e.id);
+        const line=add(branch,'div');line.className='reference-person';
+        add(line,'span',e.name+(e.id===portalSession.id?' (본인)':!e.can_approve?' (계정 미활성)':''));
+        const tools=add(line,'div');tools.className='reference-person-tools';
+        const disabled=e.id===portalSession.id||!e.can_approve||selected.includes(e.id)||references.includes(e.id);
+        const a=button(tools,selected.includes(e.id)?'결재자 ✓':'결재자 추가',()=>{selected.push(e.id);renderOrder();renderTree();});
+        a.className='alt';a.disabled=disabled;a.setAttribute('aria-label',e.name+' 결재자 추가');
+        const b=button(tools,references.includes(e.id)?'참조자 ✓':'참조자 추가',()=>{references.push(e.id);renderOrder();renderTree();});
+        b.className='alt';b.disabled=disabled;b.setAttribute('aria-label',e.name+' 참조자 추가');
       }
     }
   }
   search.oninput=renderTree;renderOrder();renderTree();
   const actions=add(p,'div');actions.className='actions';
-  button(actions,'취소',()=>portalNavigate(back));
+  button(actions,'취소',()=>portalNavigate(back,returnOptions));
   button(actions,'저장',async()=>{
     if(!selected.length)throw Error('결재자를 지정하세요.');
-    if(selected.length===initial.length&&selected.every((v,i)=>v===initial[i]))return portalNavigate(back);
-    if(selected.includes(portalSession.id))throw Error('기존 시험용 본인 결재선은 유지할 수 있습니다. 새 결재선은 다른 활성 직원으로 지정하세요.');
-    await rpc('hr_save_approval_route',{p_approvers:selected});await portalNavigate(back);get('message').textContent='결재선을 저장했습니다.';
+    const sameApprovers=selected.length===initial.length&&selected.every((v,i)=>v===initial[i]);
+    const sameRefs=references.length===initialRefs.length&&references.every((v,i)=>v===initialRefs[i]);
+    if(sameApprovers&&sameRefs)return portalNavigate(back,returnOptions);
+    if(selected.includes(portalSession.id)&&!sameApprovers)throw Error('기존 시험용 본인 결재선은 유지할 수 있습니다. 새 결재선은 다른 활성 직원으로 지정하세요.');
+    await rpc('hr_save_route_members',{p_approvers:selected,p_references:references});await portalNavigate(back,returnOptions);get('message').textContent='결재선과 참조자를 저장했습니다.';
   });
 }
 async function personalSettings(){

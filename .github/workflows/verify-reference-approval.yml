@@ -1,0 +1,41 @@
+name: Verify reference approval
+on:
+  push:
+    paths:
+      - 'portal/documents.js'
+      - 'portal/settings.js'
+      - 'portal/reference.js'
+      - 'portal/reference.css'
+      - 'portal/navigation.js'
+      - 'portal/dashboard.js'
+      - 'portal/index.html'
+      - 'tests/reference-approval.html'
+      - '.github/workflows/verify-reference-approval.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test route editing, read-only reference timeline, and unread notifications
+        shell: bash
+        run: |
+          set -eu
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/ref-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -s -o /dev/null http://127.0.0.1:8765/tests/reference-approval.html; then break; fi
+            sleep 1
+          done
+          for WIDTH in 1280 390; do
+            "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size="$WIDTH,844" --user-data-dir="$RUNNER_TEMP/reference-test-$WIDTH" --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8765/tests/reference-approval.html > "$RUNNER_TEMP/reference-$WIDTH.html"
+            if ! grep -q 'data-reference-test="PASS"' "$RUNNER_TEMP/reference-$WIDTH.html"; then
+              grep -oE 'data-(reference-test|test-error)="[^"]*"' "$RUNNER_TEMP/reference-$WIDTH.html" || true
+              echo "Reference approval width $WIDTH failed"; exit 1
+            fi
+            echo "Reference approval width $WIDTH PASS"
+          done

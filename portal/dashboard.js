@@ -72,15 +72,16 @@ async function portalHome(){
   const planRow=dashboardRow(tasks,'연차사용계획',()=>portalNavigate('plan'));
   const noticeRow=dashboardRow(tasks,'미확인 인사공지',()=>portalNavigate('news'));
   const approvalRow=dashboardRow(tasks,'결재할 문서',()=>portalNavigate('inbox',{filter:'pending'}));
+  const referenceRow=dashboardRow(tasks,'미확인 참조 알림',()=>portalNavigate('inbox',{filter:'reference-unread'}));
   const documents=dashboardPanel(work,'내 문서');
   dashboardRow(documents,'월별 급여명세서',()=>portalNavigate('pay'),'조회');
   const certRow=dashboardRow(documents,'재직·경력증명서 발급',()=>portalNavigate('cert'));
   dashboardRow(documents,'월별 근태 조회',()=>portalNavigate('attendance'),monthLabel);
   const recent=dashboardPanel(work,'최근 인사공지',true,()=>portalNavigate('news'));
   add(recent,'p','조회 중').className='home-list-empty';
-  const [leaveResult,docsResult,newsResult,plansResult,nextPlansResult]=await Promise.allSettled([
+  const [leaveResult,docsResult,newsResult,plansResult,nextPlansResult,referenceResult]=await Promise.allSettled([
     rpc('hr_my_leave'),rpc('hr_portal_documents'),rpc('hr_notices'),
-    rpc('hr_my_leave_plans',{p_year:year}),rpc('hr_my_leave_plans',{p_year:year+1})
+    rpc('hr_my_leave_plans',{p_year:year}),rpc('hr_my_leave_plans',{p_year:year+1}),rpc('hr_reference_unread')
   ]);
   if(!p.isConnected)return;
   const leave=leaveResult.status==='fulfilled'&&Array.isArray(leaveResult.value)?leaveResult.value[0]:null;
@@ -93,6 +94,8 @@ async function portalHome(){
   const canPrint=docs===null?null:docs.filter(n=>n.is_owner&&n.can_print&&['재직증명서','경력증명서'].includes(n.category)).length;
   planRow.set(futurePlans===null?'조회 실패':futurePlans>0?dashboardCount(futurePlans):leaveOK&&Number(leave?.balance)>0?'미등록':'예정 없음',futurePlans===null?'warn':futurePlans===0&&leaveOK&&Number(leave?.balance)>0?'action':'muted');
   noticeRow.set(dashboardCount(unread),unread===null?'warn':unread>0?'action':'muted');
+  const referenceCount=referenceResult.status==='fulfilled'&&['number','string'].includes(typeof referenceResult.value)&&Number.isSafeInteger(Number(referenceResult.value))&&Number(referenceResult.value)>=0?Number(referenceResult.value):null;
+  referenceRow.set(dashboardCount(referenceCount),referenceCount===null?'warn':referenceCount>0?'action':'muted');
   approvalRow.set(dashboardCount(counts?.toDecide),!counts?'warn':counts.toDecide>0?'action':'muted');
   certRow.set(canPrint===null?'조회 실패':'출력 가능 '+dashboardCount(canPrint),canPrint===null?'warn':canPrint>0?'action':'muted');
   dashboardNoticeList(recent,news);

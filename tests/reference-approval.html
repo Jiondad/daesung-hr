@@ -1,0 +1,51 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reference approval regression</title><link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/reference.css"></head>
+<body><nav id="menu"><button data-page="inbox">전자결재함</button></nav><main><p id="message"></p><div id="workspace"></div></main>
+<script src="../portal/portal.js"></script><script src="../portal/employee-order.js"></script><script src="../js/modules/date-range.js"></script><script src="../portal/attendance-codes.js"></script><script src="../portal/documents.js"></script><script src="../portal/settings.js"></script><script src="../portal/reference.js"></script>
+<script>
+let portalSession={id:'self',name:'신청자',employee_no:'000001'},members={approvers:['approver'],references:[]},saved=null,mode='owner';
+const org={departments:[{id:'dept',name:'관리팀'}],employees:[{id:'self',name:'신청자',department_id:'dept',can_approve:true},{id:'approver',name:'결재 직원',department_id:'dept',can_approve:true},{id:'ref',name:'참조 직원',department_id:'dept',can_approve:true},{id:'inactive',name:'미활성 직원',department_id:'dept',can_approve:false}]};
+let events=[{id:'11',event:'신청',step:0,actor_name:'신청자',occurred_at:'2026-12-23T01:00:00Z',read_at:null},{id:'12',event:'중간승인',step:1,actor_name:'결재 직원',occurred_at:'2026-12-23T02:00:00Z',read_at:null}];
+const docs=()=>[{id:'doc',owner_name:'신청자',owner_no:'000001',kind:'사외근무',description:'참조 시험 사유',status:events.length===3?'승인':'진행',step:2,route_length:2,work_dates:['2026-12-24'],unread_count:events.filter(e=>!e.read_at).length,events:structuredClone(events)}];
+request=async(path,options={})=>{
+ const name=path.split('/').pop(),p=JSON.parse(options.body||'{}');
+ if(name==='hr_organization')return structuredClone(org);
+ if(name==='hr_my_route_members')return structuredClone(members);
+ if(name==='hr_my_approval_route')return members.approvers.slice();
+ if(name==='hr_save_route_members'){saved=p;members={approvers:p.p_approvers,references:p.p_references};return structuredClone(members);}
+ if(name==='hr_workdays')return calendarDates(p.p_from,p.p_to).map(work_date=>({work_date,label:'근무일',is_workday:true}));
+ if(name==='hr_portal_documents')return [];
+ if(name==='hr_reference_inbox')return mode==='ref'?docs():[];
+ if(name==='hr_reference_unread')return mode==='ref'?docs()[0].unread_count:0;
+ if(name==='hr_reference_mark_read'){events.forEach(e=>{if(p.p_ids.includes(e.id))e.read_at='2026-12-23T03:00:00Z';});return p.p_ids.length;}
+ throw Error('Unexpected RPC '+name);
+};
+async function portalNavigate(id,options={}){if(id==='apply')await attendanceApply(options);else if(id==='inbox')await approvalInbox(options);else if(id==='settings')await personalSettings();}
+function assert(v,label){if(!v)throw Error(label);}
+const find=label=>[...workspace.querySelectorAll('button')].find(b=>b.textContent===label);
+async function until(f,label){for(let i=0;i<30;i++){if(f())return;await new Promise(r=>setTimeout(r,25));}throw Error(label);}
+async function test(){
+ await attendanceApply();
+ workspace.querySelector('textarea').value='사유 유지 시험';
+ find('결재선 · 참조자 편집').click();await until(()=>workspace.querySelector('[aria-label="참조 직원 참조자 추가"]'),'route editor');
+ assert(workspace.querySelector('[aria-label="결재 직원 참조자 추가"]').disabled,'approver cannot also reference');
+ assert(workspace.querySelector('[aria-label="미활성 직원 참조자 추가"]').disabled,'inactive account prohibited');
+ workspace.querySelector('[aria-label="참조 직원 참조자 추가"]').click();
+ assert(workspace.querySelector('[aria-label="참조 직원 결재자 추가"]').disabled,'reference cannot also approve');
+ find('저장').click();await until(()=>workspace.querySelector('.reference-preview')?.textContent.includes('참조 직원'),'saved preview');
+ assert(saved.p_references.length===1&&saved.p_references[0]==='ref'&&saved.p_approvers[0]==='approver','separate payload');
+ assert(workspace.querySelector('textarea').value==='사유 유지 시험','draft preserved');
+ mode='ref';portalSession={id:'ref',name:'참조 직원'};token='fixture';
+ await approvalInbox({filter:'reference-unread'});
+ assert(workspace.querySelector('.reference-document')?.textContent.includes('중간승인'),'progress timeline');
+ assert(!find('승인')&&!find('반려')&&!find('취소'),'read-only reference');
+ workspace.querySelector('.reference-document').open=true;
+ find('알림 확인 (2건)').click();await until(()=>workspace.textContent.includes('미확인 참조 알림이 없습니다.'),'mark read');
+ events.push({id:'13',event:'최종승인',step:2,actor_name:'최종 결재자',occurred_at:'2026-12-23T04:00:00Z',read_at:null});
+ await approvalInbox({filter:'reference-unread'});
+ assert(workspace.querySelector('.reference-document')?.textContent.includes('최종승인'),'new final unread');
+ await refreshReferenceBadge();assert(document.querySelector('.reference-menu-badge')?.textContent==='1','menu badge');
+ assert(document.documentElement.scrollWidth<=innerWidth+2,'mobile overflow');
+ document.body.dataset.referenceTest='PASS';
+}
+test().catch(e=>{document.body.dataset.referenceTest='FAIL';document.body.dataset.testError=e.message;});
+</script></body></html>

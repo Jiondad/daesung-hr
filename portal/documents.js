@@ -6,14 +6,20 @@ function formField(parent,label,type){
   return add(host,type);
 }
 function option(select,value,label=value){select.add(new Option(label,value));}
-async function routeDescription(parent){
-  const [route,org]=await Promise.all([rpc('hr_my_approval_route'),rpc('hr_organization')]);
+async function routeDescription(parent,includeReferences=false){
+  const [members,org]=await Promise.all([rpc(includeReferences?'hr_my_route_members':'hr_my_approval_route'),rpc('hr_organization')]);
+  const route=includeReferences?members?.approvers:members;
+  if(!Array.isArray(route))throw Error('결재선 정보를 조회할 수 없습니다.');
   const names=new Map((org?.employees||[]).map(e=>[e.id,e.name]));
   const line=add(parent,'p',portalSession.name+(route.length?' → '+route.map(id=>names.get(id)||'미등록').join(' → '):' · 결재선 미등록'));
   line.className='approval-line';
+  if(includeReferences){
+    const refs=members.references;if(!Array.isArray(refs))throw Error('참조자 정보를 조회할 수 없습니다.');
+    const line=add(parent,'p','참조자 · '+(refs.length?refs.map(id=>names.get(id)||'미등록').join(', '):'없음'));line.className='reference-preview';
+  }
   return route;
 }
-async function attendanceApply(){
+async function attendanceApply({draft=null}={}){
   const p=panel('근태신청');p.classList.add('documents-module');
   const form=add(p,'form');form.className='fields attendance-form';
   const attendance=formField(form,'근태 종류','select');
@@ -27,10 +33,11 @@ async function attendanceApply(){
   const reason=formField(form,'사유','textarea');reason.parentElement.className='attendance-reason';reason.rows=3;reason.required=true;reason.maxLength=500;
   const routeHost=add(form,'div');routeHost.className='route-preview';
   add(routeHost,'strong','결재선');
-  const route=await routeDescription(routeHost);
-  button(routeHost,'결재선 편집',()=>approvalRouteEditor('apply'));
+  if(draft){attendance.value=draft.kind;from.value=draft.from;to.value=draft.to;reason.value=draft.reason;range.redraw();}
+  const route=await routeDescription(routeHost,true);
+  button(routeHost,'결재선 · 참조자 편집',()=>approvalRouteEditor('apply',{draft:{kind:attendance.value,from:from.value,to:to.value,reason:reason.value,selected:range.selected()}}));
   const submit=add(form,'button','근태 상신');
-  let requestKey=crypto.randomUUID(),version=0,busy=false,calendarReady=false;
+  let requestKey=crypto.randomUUID(),version=0,busy=false,calendarReady=false,restoredDates=draft?.selected??null;
   form.oninput=()=>{requestKey=crypto.randomUUID();};
   async function updateCalendar(){
     const seq=++version;
@@ -46,10 +53,11 @@ async function attendanceApply(){
       for(const b of boxes){
         const day=map.get(b.value),weekday=new Date(b.value+'T00:00:00Z').getUTCDay();
         const weekend=weekday===0||weekday===6,eligible=day.is_workday===true&&!weekend;
-        b.checked=eligible;b.disabled=!eligible;
+        b.checked=eligible&&(!restoredDates||restoredDates.includes(b.value));b.disabled=!eligible;
         b.parentElement.lastChild.textContent=b.value+' · '+(weekend?'주말 (ERP 등록 제외)':day.label);
         b.onchange=()=>{range.summarize();requestKey=crypto.randomUUID();submit.disabled=busy||!route.length||!range.selected().length;};
       }
+      restoredDates=null;
       choices.hidden=boxes.length===1&&boxes[0].checked;
       range.summarize();calendarReady=true;
       hint.textContent='등록된 근무달력 기준 · 토·일요일 및 휴무일 제외';
@@ -91,15 +99,18 @@ async function certificateApply(){
 }
 async function approvalInbox({filter:initialFilter='all'}={}){
   const p=panel('전자결재함');p.classList.add('documents-module');
-  const docs=await rpc('hr_portal_documents');
+  const [docs,refResponse]=await Promise.all([rpc('hr_portal_documents'),rpc('hr_reference_inbox').then(value=>({value})).catch(()=>({value:null}))]);
+  const refs=Array.isArray(refResponse.value)?refResponse.value:null;
   const filter=formField(p,'조회 구분','select');
-  for(const [value,label] of [['all','전체'],['pending','결재 대기'],['mine','내 신청'],['attendance','근태']])option(filter,value,label);
-  filter.value=['all','pending','mine','attendance'].includes(initialFilter)?initialFilter:'all';
+  for(const [value,label] of [['all','전체'],['pending','결재 대기'],['mine','내 신청'],['attendance','근태'],['reference','참조문서'],['reference-unread','미확인 참조']])option(filter,value,label);
+  filter.value=['all','pending','mine','attendance','reference','reference-unread'].includes(initialFilter)?initialFilter:'all';
   const result=add(p,'div');
   function draw(){
     result.replaceChildren();
+    if(filter.value.startsWith('reference')){if(!refs){add(result,'p','참조문서를 조회하지 못했습니다. 다시 조회해 주세요.');return;}renderReferenceInbox(result,refs,filter.value==='reference-unread',()=>portalNavigate('inbox',{filter:filter.value}));return;}
     const visible=docs.filter(d=>({all:true,pending:d.can_decide,mine:d.is_owner,attendance:d.category==='근태'})[filter.value]);
     renderDocumentTable(result,visible,()=>portalNavigate('inbox',{filter:filter.value}));
+    if(filter.value==='all'&&refs?.length){add(result,'h2','참조문서');renderReferenceInbox(result,refs,false,()=>portalNavigate('inbox',{filter:filter.value}));}
   }
   filter.onchange=draw;draw();
 }

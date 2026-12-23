@@ -16,6 +16,7 @@ function portalNavigate(id,opt){clicked.push(id);}
 async function rpc(n){
   if(conf.has('fail'))throw Error('synthetic response failure');
   if(n==='hr_my_leave')return [{opening:25,balance:10}];
+  if(n==='hr_reference_unread')return 2;
   if(n==='hr_portal_documents')return [{is_owner:true,category:'근태',kind:'연차휴가',status:'진행',work_dates:['2026-12-23'],can_decide:true}];
   if(n==='hr_notices')return [{id:'notice',title:'테스트 공지',published_at:'2026-12-22',is_read:false}];
   return [];
@@ -55,6 +56,7 @@ async function testChild(){
   for(const c of cards)c.click();
   assert(clicked.join(',')==='leave,attendance,inbox','whole card navigation');
   assert(document.querySelector('.home-work-grid'),'work lists missing');
+  if(!conf.has('fail'))assert([...document.querySelectorAll('.home-list-row')].some(r=>r.textContent.includes('미확인 참조 알림')&&r.textContent.includes('2건')),'reference count missing');
   document.body.dataset.homeTest='PASS';document.body.dataset.measures=requested+'px: '+bounds.map(b=>Math.round(b.height)).join('/')+'px, total '+Math.round(overview.getBoundingClientRect().height)+'px';
 }
 if(child){testChild().catch(e=>{document.body.dataset.homeTest='FAIL';document.body.dataset.testError=e.message;});}

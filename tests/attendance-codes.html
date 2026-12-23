@@ -7,7 +7,8 @@ let submitted=null,nav=null;
 async function portalNavigate(page){nav=page;}
 window.fetch=async(url,options)=>{
  const name=url.split('/').pop(),args=JSON.parse(options?.body||'{}');let result;
- if(name==='hr_my_approval_route')result=['approver'];
+ if(name==='hr_my_route_members')result={approvers:['approver'],references:[]};
+ else if(name==='hr_my_approval_route')result=['approver'];
  else if(name==='hr_organization')result={employees:[{id:'approver',name:'테스트 승인자'}]};
  else if(name==='hr_workdays')result=calendarDates(args.p_from,args.p_to).map(work_date=>({work_date,is_workday:work_date!=='2026-12-25',label:work_date==='2026-12-25'?'성탄절':'정상근무일'}));
  else if(name==='hr_submit_range'){submitted=args;result='fixture-request';}
