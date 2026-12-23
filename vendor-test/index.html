@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>대성스틸 마이홈 · 마이크로모스 테스트</title><link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="vendor.css?v=1"></head>
+<body><header><div class="brand"><i class="mark" aria-hidden="true"></i><strong>대성스틸</strong><span>마이크로모스 테스트</span><button type="button" id="logout" hidden>로그아웃</button></div></header>
+<div class="vendor-layout" id="layout"><aside id="sidebar" hidden><nav id="menu" aria-label="테스트 메뉴"></nav></aside><main>
+<div class="vendor-warning">업체 전용 테스트 환경 · 가상 임직원 데이터 · 실제 ERP 등록 없음</div>
+<p role="status" id="message"></p>
+<section class="vendor-login" id="login"><h1>테스트 관리자 로그인</h1><form id="credentials"><label>사번<input type="text" name="employee_no" inputmode="numeric" maxlength="6" required autocomplete="username"></label>
+<label>비밀번호<input type="password" name="password" maxlength="72" required autocomplete="current-password"></label><button type="submit">로그인</button></form></section>
+<div id="workspace" hidden></div></main></div><script src="vendor.js?v=1" defer></script></body></html>
