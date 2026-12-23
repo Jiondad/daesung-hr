@@ -30,6 +30,7 @@ async function attendanceApply({draft=null}={}){
   const count=add(info,'strong'),hint=add(info,'small','근무달력에 따라 실제 신청일을 확인하세요.');
   const choices=add(info,'div');choices.className='date-options';
   const range=dateRangeController(from,to,choices,count,()=>attendanceKindUnit(attendance.value));
+  const leaveNotice=add(form,'div');leaveNotice.className='route-preview';leaveNotice.setAttribute('role','status');leaveNotice.hidden=true;
   const reason=formField(form,'사유','textarea');reason.parentElement.className='attendance-reason';reason.rows=3;reason.required=true;reason.maxLength=500;
   const routeHost=add(form,'div');routeHost.className='route-preview';
   add(routeHost,'strong','결재선');
@@ -37,11 +38,36 @@ async function attendanceApply({draft=null}={}){
   const route=await routeDescription(routeHost,true);
   button(routeHost,'결재선 · 참조자 편집',()=>approvalRouteEditor('apply',{draft:{kind:attendance.value,from:from.value,to:to.value,reason:reason.value,selected:range.selected()}}));
   const submit=add(form,'button','근태 상신');
-  let requestKey=crypto.randomUUID(),version=0,busy=false,calendarReady=false,restoredDates=draft?.selected??null;
+  let requestKey=crypto.randomUUID(),version=0,quoteVersion=0,busy=false,calendarReady=false,leaveReady=false,restoredDates=draft?.selected??null;
+  const needsLeave=()=>['02','17','22'].includes(attendanceKinds.find(k=>k.kind===attendance.value)?.code);
+  const updateSubmit=()=>{submit.disabled=busy||!calendarReady||!route.length||!range.selected().length||!leaveReady;};
+  async function checkLeave(){
+    const seq=++quoteVersion,days=range.selected();
+    leaveReady=!needsLeave();leaveNotice.hidden=!needsLeave();updateSubmit();
+    if(!needsLeave())return;
+    if(!calendarReady||!days.length){leaveNotice.textContent='신청일을 선택하면 신청가능 연차를 확인합니다.';return;}
+    const needed=days.length*attendanceKindUnit(attendance.value);
+    leaveNotice.textContent='신청가능 연차 확인 중…';
+    try{
+      const result=await rpc('hr_my_leave_application_capacity',{p_first_date:days[0]});
+      if(seq!==quoteVersion||!p.isConnected)return;
+      const q=Array.isArray(result)?result[0]:result;
+      if(!q||q.capacity_state!=='ready'){
+        leaveNotice.textContent=q?.capacity_state==='opening_required'?'기초연차 미등록 · 관리자에게 문의하세요.':q?.capacity_state==='closed_period'?'마감된 연차 기간은 신청할 수 없습니다.':'신청가능 연차를 확인할 수 없습니다.';
+        return;
+      }
+      if(q.available_days==null||q.confirmed_balance==null||q.pending_days==null)throw Error('missing balance');
+      const available=Number(q.available_days),confirmed=Number(q.confirmed_balance),pending=Number(q.pending_days);
+      if(![available,confirmed,pending].every(Number.isFinite)||available<0||pending<0)throw Error('invalid balance');
+      leaveReady=needed<=available;
+      leaveNotice.textContent='확정잔여 '+confirmed+'일 · 결재 중 '+pending+'일 · 신청가능 '+available+'일 · 신청 '+needed+'일'+(leaveReady?'':' · 잔여연차 부족');
+    }catch(e){if(seq===quoteVersion){leaveReady=false;leaveNotice.textContent='연차 잔액 조회 실패 · 다시 선택해 주세요.';}}
+    finally{if(seq===quoteVersion)updateSubmit();}
+  }
   form.oninput=()=>{requestKey=crypto.randomUUID();};
   async function updateCalendar(){
     const seq=++version;
-    calendarReady=false;submit.disabled=true;
+    calendarReady=false;leaveReady=false;++quoteVersion;leaveNotice.hidden=!needsLeave();leaveNotice.textContent='신청일을 확인하고 있습니다.';updateSubmit();
     if(!calendarDates(from.value,to.value).length){hint.textContent='기간을 확인하세요.';return;}
     hint.textContent='근무달력 확인 중';
     try{
@@ -55,25 +81,25 @@ async function attendanceApply({draft=null}={}){
         const weekend=weekday===0||weekday===6,eligible=day.is_workday===true&&!weekend;
         b.checked=eligible&&(!restoredDates||restoredDates.includes(b.value));b.disabled=!eligible;
         b.parentElement.lastChild.textContent=b.value+' · '+(weekend?'주말 (ERP 등록 제외)':day.label);
-        b.onchange=()=>{range.summarize();requestKey=crypto.randomUUID();submit.disabled=busy||!route.length||!range.selected().length;};
+        b.onchange=()=>{range.summarize();requestKey=crypto.randomUUID();void checkLeave();};
       }
       restoredDates=null;
       choices.hidden=boxes.length===1&&boxes[0].checked;
       range.summarize();calendarReady=true;
       hint.textContent='등록된 근무달력 기준 · 토·일요일 및 휴무일 제외';
-      submit.disabled=busy||!route.length||!range.selected().length;
+      await checkLeave();
     }catch(e){if(seq===version)hint.textContent='근무달력을 조회하지 못했습니다. 날짜를 다시 선택하세요.';}
   }
   from.addEventListener('change',updateCalendar);to.addEventListener('change',updateCalendar);attendance.addEventListener('change',updateCalendar);
   form.onsubmit=async event=>{
     event.preventDefault();
-    if(!calendarReady||busy||!route.length||!range.selected().length||!reason.value.trim())return;
+    if(!calendarReady||!leaveReady||busy||!route.length||!range.selected().length||!reason.value.trim())return;
     busy=true;submit.disabled=true;
     try{
       await rpc('hr_submit_range',{p_key:requestKey,p_kind:'근태',p_dates:range.selected(),p_description:reason.value.trim(),p_attendance:attendance.value});
       await portalNavigate('inbox');get('message').textContent='근태를 상신했습니다.';
-    }catch(e){get('message').textContent='상신할 수 없습니다. 결재선·잔여연차·신청일(중복·휴무일)·사유를 확인하세요.';}
-    finally{busy=false;submit.disabled=!calendarReady||!route.length||!range.selected().length;}
+    }catch(e){get('message').textContent='상신할 수 없습니다. 결재선·잔여연차·신청일(중복·휴무일)·사유를 확인하세요.';if(needsLeave())await checkLeave();}
+    finally{busy=false;updateSubmit();}
   };
   await updateCalendar();
 }

@@ -13,6 +13,7 @@ request=async(path,options={})=>{
  if(name==='hr_my_approval_route')return members.approvers.slice();
  if(name==='hr_save_route_members'){saved=p;members={approvers:p.p_approvers,references:p.p_references};return structuredClone(members);}
  if(name==='hr_workdays')return calendarDates(p.p_from,p.p_to).map(work_date=>({work_date,label:'근무일',is_workday:true}));
+ if(name==='hr_my_leave_application_capacity')return [{confirmed_balance:5,pending_days:0,available_days:5,capacity_state:'ready'}];
  if(name==='hr_portal_documents')return [];
  if(name==='hr_reference_inbox')return mode==='ref'?docs():[];
  if(name==='hr_reference_unread')return mode==='ref'?docs()[0].unread_count:0;
