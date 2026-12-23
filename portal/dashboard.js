@@ -67,6 +67,7 @@ async function portalHome(){
   const attendanceCard=dashboardCard(cards,{id:'attendance',title:'근태현황',primaryLabel:'이번 달 근태 신청 진행',rows:[monthLabel+' 승인 근태신청','출퇴근 실적'],action:()=>portalNavigate('attendance')});
   const inboxCard=dashboardCard(cards,{id:'inbox',title:'내결재함',primaryLabel:'내가 결재할 문서',rows:['내 신청 진행','조회 범위'],action:()=>portalNavigate('inbox',{filter:counts?.toDecide?'pending':'mine'})});
 
+  if(typeof mountPushSettings==='function')void mountPushSettings(p,{compact:true});
   const work=add(p,'div');work.className='home-work-grid';
   const tasks=dashboardPanel(work,'나의 할 일');
   const planRow=dashboardRow(tasks,'연차사용계획',()=>portalNavigate('plan'));

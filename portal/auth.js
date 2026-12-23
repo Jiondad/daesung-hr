@@ -14,6 +14,7 @@ get('accountButton').onclick=()=>{
   openLogin();
 };
 async function logout(){
+  if(typeof pushLogout==='function')await pushLogout();
   clearStoredPortalSession();
   try{if(token)await request('/auth/v1/logout?scope=local',{method:'POST'});}
   finally{reset();openLogin();}
@@ -50,8 +51,10 @@ async function attachPortalSession(user,expiresAt,preferred='home'){
   get('portalLayout').classList.remove('signed-out');
   get('accountButton').setAttribute('aria-expanded','false');
   setPortalRestoringVisual(false);
-  const page=portalMenus().some(m=>m[0]===preferred)?preferred:'home';
-  try{await portalNavigate(page);}catch(e){if(portalSession)get('message').textContent='자료를 조회하지 못했습니다. 메뉴를 다시 선택하세요.';}
+  const target=typeof pushTarget==='function'?pushTarget():null;
+  const page=target?(target==='settings'?'settings':'inbox'):portalMenus().some(m=>m[0]===preferred)?preferred:'home';
+  if(typeof reconcilePushOwner==='function')void reconcilePushOwner();
+  try{await portalNavigate(page,target&&target!=='settings'?{filter:target}:{});if(target)clearPushTarget();}catch(e){if(portalSession)get('message').textContent='자료를 조회하지 못했습니다. 메뉴를 다시 선택하세요.';}
 }
 async function restorePortalSession(){
   if(restoringSession)return;

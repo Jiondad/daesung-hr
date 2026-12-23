@@ -70,6 +70,7 @@ async function personalSettings(){
   const p=panel('개인설정');
   add(p,'p',portalSession.name+' · '+portalSession.employee_no);
   button(p,'기본 결재선 편집',()=>approvalRouteEditor());
+  if(typeof mountPushSettings==='function')void mountPushSettings(p);
   add(p,'h2','비밀번호 변경');
   const form=add(p,'form');form.className='settings-form';
   const current=formField(form,'현재 비밀번호','input');current.type='password';current.autocomplete='current-password';current.required=true;
@@ -84,6 +85,7 @@ async function personalSettings(){
       const fresh=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:portalSession.employee_no+'@hr.daesung.invalid',password:current.value})});
       if(fresh.user.id!==portalSession.authId)throw Error('계정 확인 실패');
       await request('/auth/v1/user',{method:'PUT',headers:{Authorization:'Bearer '+fresh.access_token},body:JSON.stringify({password:next.value})});
+      if(typeof pushLogout==='function')await pushLogout();
       await request('/auth/v1/logout?scope=global',{method:'POST',headers:{Authorization:'Bearer '+fresh.access_token}});
       reset();openLogin();get('message').textContent='비밀번호를 변경했습니다. 다시 로그인하세요.';
     }catch(error){get('message').textContent='현재 비밀번호 또는 새 비밀번호를 확인하세요.';}
