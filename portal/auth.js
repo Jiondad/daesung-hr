@@ -1,6 +1,8 @@
 function readRememberedId(){try{return localStorage.getItem('hr.rememberedEmployee')||'';}catch{return '';}}
 function openLogin(){
   setPortalRestoringVisual(false);
+  closeAccountMenu();
+  get('accountButton').setAttribute('aria-controls','login');
   get('activate').hidden=true;
   get('login').hidden=false;
   get('accountButton').setAttribute('aria-expanded','true');
@@ -8,12 +10,43 @@ function openLogin(){
   form.elements.employee_no.value=remembered;form.elements.remember.checked=!!remembered;
   form.elements.employee_no.focus();
 }
+function closeAccountMenu(restoreFocus=false){
+  const menu=get('accountMenu');
+  if(!menu)return;
+  const wasOpen=!menu.hidden;menu.hidden=true;
+  if(portalSession)get('accountButton').setAttribute('aria-expanded','false');
+  if(wasOpen&&restoreFocus)get('accountButton').focus();
+}
 get('accountButton').onclick=()=>{
   if(restoringSession)return;
-  if(token){if(confirm('로그아웃하시겠습니까?'))logout();return;}
-  openLogin();
+  if(token&&portalSession){
+    const menu=get('accountMenu');if(!menu)return;
+    menu.hidden=!menu.hidden;
+    get('accountButton').setAttribute('aria-expanded',String(!menu.hidden));return;
+  }
+  if(!token)openLogin();
 };
+if(get('accountManage'))get('accountManage').onclick=async()=>{
+  if(!portalSession||!token)return;
+  closeAccountMenu(true);
+  try{await portalNavigate('settings');}catch(e){get('message').textContent=e.message;}
+};
+if(get('accountLogout'))get('accountLogout').onclick=async()=>{
+  if(!portalSession||!token)return;
+  closeAccountMenu(true);
+  if(confirm('로그아웃하시겠습니까?')){
+    try{await logout();}catch{/* logout already clears the local session in finally */}
+  }
+};
+document.addEventListener('click',event=>{
+  const menu=get('accountMenu');
+  if(menu&&!menu.hidden&&!menu.contains(event.target)&&!get('accountButton').contains(event.target))closeAccountMenu();
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&get('accountMenu')&&!get('accountMenu').hidden){event.preventDefault();closeAccountMenu(true);}
+});
 async function logout(){
+  closeAccountMenu();
   if(typeof pushLogout==='function')await pushLogout();
   clearStoredPortalSession();
   try{if(token)await request('/auth/v1/logout?scope=local',{method:'POST'});}
@@ -32,7 +65,7 @@ function persistPortalSession(accessToken,expiresAt){
 function sessionExpired(){
   reset();openLogin();get('message').textContent='세션이 만료되었습니다.';
 }
-async function attachPortalSession(user,expiresAt,preferred='home'){
+async function attachPortalSession(user,expiresAt,preferred='home',preferredOptions={}){
   if(!user?.id||!token||!Number.isFinite(expiresAt)||expiresAt<=Date.now())throw Error('세션이 만료되었습니다.');
   const currentEpoch=epoch;
   clearTimeout(expiry);
@@ -46,7 +79,9 @@ async function attachPortalSession(user,expiresAt,preferred='home'){
   portalSession={...self,authId:user.id,role:roles[0].role};
   persistPortalSession(token,expiresAt);
   mountPortalMenu();
-  get('accountButton').setAttribute('aria-label','마이페이지 로그아웃');get('accountButton').title='마이페이지 로그아웃';
+  closeAccountMenu();
+  get('accountButton').setAttribute('aria-controls','accountMenu');
+  get('accountButton').setAttribute('aria-label','계정관리 메뉴');get('accountButton').title='계정관리 메뉴';
   get('login').hidden=true;get('activate').hidden=true;get('portalSidebar').hidden=false;
   get('portalLayout').classList.remove('signed-out');
   get('accountButton').setAttribute('aria-expanded','false');
@@ -54,20 +89,21 @@ async function attachPortalSession(user,expiresAt,preferred='home'){
   const target=typeof pushTarget==='function'?pushTarget():null;
   const page=target?(target==='settings'?'settings':'inbox'):portalMenus().some(m=>m[0]===preferred)?preferred:'home';
   if(typeof reconcilePushOwner==='function')void reconcilePushOwner();
-  try{await portalNavigate(page,target&&target!=='settings'?{filter:target}:{});if(target)clearPushTarget();}catch(e){if(portalSession)get('message').textContent='자료를 조회하지 못했습니다. 메뉴를 다시 선택하세요.';}
+  try{await portalNavigate(page,target&&target!=='settings'?{filter:target}:target?{}:preferredOptions,{history:'replace'});if(target)clearPushTarget();}catch(e){if(portalSession)get('message').textContent='자료를 조회하지 못했습니다. 메뉴를 다시 선택하세요.';}
 }
 async function restorePortalSession(){
   if(restoringSession)return;
   const saved=readPortalSession();
   if(!saved){openLogin();return;}
-  let page='home';try{page=sessionStorage.getItem(portalPageKey)||'home';}catch{}
+  let page='home',options={};try{page=sessionStorage.getItem(portalPageKey)||'home';}catch{}
+  if(typeof portalHistoryRoute==='function'){const current=portalHistoryRoute();if(current){page=current.page;options=current.options;}}
   restoringSession=true;
   reset({preserveSession:true});token=saved.access_token;
   const submit=get('credentials').querySelector('button');submit.disabled=true;
   get('message').textContent='';
   try{
     const user=await request('/auth/v1/user');
-    await attachPortalSession(user,saved.expires_at,page);
+    await attachPortalSession(user,saved.expires_at,page,options);
   }catch(e){reset();openLogin();get('message').textContent='로그인 상태를 확인할 수 없습니다. 다시 로그인하세요.';}
   finally{restoringSession=false;submit.disabled=false;}
 }

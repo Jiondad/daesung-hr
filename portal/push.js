@@ -32,7 +32,7 @@ function pushTarget(){
  const q=new URLSearchParams(location.search),v=q.get('hrpush');
  return ['pending','reference-unread','mine','settings'].includes(v)?v:null;
 }
-function clearPushTarget(){const u=new URL(location.href);u.searchParams.delete('hrpush');history.replaceState(null,'',u);}
+function clearPushTarget(){const u=new URL(location.href);u.searchParams.delete('hrpush');history.replaceState(history.state,'',u);}
 async function mountPushSettings(parent,{compact=false}={}){
  const host=add(parent,'section');host.className='push-settings';
  add(host,'h2','스마트폰 알림');

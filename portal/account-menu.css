@@ -1,0 +1,19 @@
+/* Compact account disclosure anchored to the same header icon on every screen. */
+header .brand{position:relative}
+.brand .account-menu{
+ position:absolute;right:0;top:calc(100% - 2px);z-index:200;
+ width:160px;max-width:calc(100vw - 24px);padding:4px;
+ background:#fff;border:1px solid #d3dfdc;border-radius:6px;
+ box-shadow:0 4px 14px #132f3926;color:#18343a;
+}
+.brand .account-menu[hidden]{display:none!important}
+.brand .account-menu button{
+ display:block;width:100%;min-height:36px;margin:0;padding:6px 12px;
+ font:inherit;font-size:13px;font-weight:400;text-align:left;
+ background:#fff;color:#18343a;border:0;border-radius:4px;
+}
+.brand .account-menu button+button{border-top:1px solid #edf1ef}
+.brand .account-menu button:hover,.brand .account-menu button:focus-visible{background:#e3f0ed;color:#11574d}
+.brand .account-control[aria-controls="accountMenu"][aria-expanded="true"]{background:#31505a}
+@media(max-width:640px){.brand .account-menu button{min-height:42px;font-size:14px}}
+@media print{.brand .account-menu{display:none!important}}

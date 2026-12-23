@@ -1,0 +1,68 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account menu and portal history test</title><script src="../portal/session-init.js"></script><link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/account-menu.css"></head><body><header><div class="brand"><i class="mark"></i><strong>대성스틸</strong><span>임직원 마이홈</span><button type="button" class="account-control" id="accountButton" aria-controls="login" aria-expanded="true" aria-label="마이페이지 로그인" title="마이페이지 로그인"><span class="account-glyph" aria-hidden="true"></span></button><div class="account-menu" id="accountMenu" aria-label="계정 메뉴" hidden><button type="button" id="accountManage">계정관리</button><button type="button" id="accountLogout">로그아웃</button></div></div></header>
+<div class="layout signed-out" id="portalLayout"><aside id="portalSidebar" hidden><nav id="menu" aria-label="마이홈"></nav></aside><main><p id="message" role="status"></p><p id="portalRestoreStatus" role="status">로그인 상태 확인 중…</p>
+<section class="module" id="login"><h1>임직원 로그인</h1><form class="fields" id="credentials" method="post"><label>사번<input name="employee_no" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="username"></label><label>비밀번호<input name="password" type="password" required autocomplete="current-password"></label><label class="remember-id"><input name="remember" type="checkbox"> 아이디 기억하기</label><button>로그인</button></form></section>
+<section class="module" id="activate" hidden><h1>최초 비밀번호 변경</h1><form class="fields" id="activationForm" method="post"><label>사번<input name="employee_no" readonly required></label><label>개별 인증키<input name="activation_code" autocomplete="one-time-code" maxlength="24" pattern="([0-9]{6}|[A-Za-z0-9_\-]{24})" title="관리자가 발급한 6자리 숫자 인증키" placeholder="관리자가 발급한 인증키" required></label><label>새 비밀번호 (영문+숫자, 6자 이상)<input name="new_password" type="password" autocomplete="new-password" minlength="6" maxlength="72" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{6,72}" required></label><label>새 비밀번호 확인<input name="confirm" type="password" autocomplete="new-password" required></label><button>변경 후 로그인</button><button type="button" class="alt" id="cancelActivation">취소</button></form></section>
+<noscript><p role="alert">로그인하려면 브라우저의 JavaScript를 활성화해 주세요.</p></noscript><div id="workspace"></div></main></div>
+<script>
+const syntheticUser={id:'SYNTHETIC_USER'};
+let signOutCalls=0,pushStopCalls=0,lastOptions=null;
+const response=data=>new Response(JSON.stringify(data),{status:200});
+window.fetch=async(url,options)=>{
+  if(url.includes('/auth/v1/token?'))return response({user:syntheticUser,access_token:'synthetic-token',expires_in:600});
+  if(url.includes('/auth/v1/user'))return response(syntheticUser);
+  if(url.includes('/user_roles?'))return response([{role:'employee'}]);
+  if(url.includes('/employees?'))return response([{id:'SYNTHETIC_EMPLOYEE',employee_no:'000000',name:'테스트',termination_date:null}]);
+  if(url.includes('/auth/v1/logout?')){signOutCalls++;return response({});}
+  throw Error('Unexpected request: '+url);
+};
+function todaySeoul(){return '2026-12-24';}
+function pushLogout(){pushStopCalls++;}
+function portalHome(){panel('마이홈');}
+function personalLeave(){panel('연차현황');}
+function monthlyAttendance(){panel('근태현황');}
+function attendanceApply(options){lastOptions=options;panel('근태신청');}
+function approvalInbox(options){lastOptions=options;panel('전자결재함');}
+function payroll(){panel('급여명세서');}
+function certificateApply(){panel('제증명서');}
+function personalSettings(){panel('개인설정');}
+function master(){panel('임직원마스터');}
+function payRateSettings(){panel('급여산출기준');}
+function renderNotices(){panel('인사공지');}
+function approvalRouteEditor(back,opts,{fromHistory=false}={}){if(!fromHistory)portalHistoryOpenApproval(back,opts);panel('기본 결재선 편집');}
+</script><script src="../portal/portal.js"></script><script src="../portal/portal-history.js"></script><script src="../portal/navigation.js"></script><script src="../portal/auth.js"></script><script>
+(async()=>{
+ function assert(ok,msg){if(!ok)throw Error(msg);}
+ const $=id=>document.getElementById(id);
+ const heading=()=>document.querySelector('#workspace h1')?.textContent;
+ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ async function until(check){for(let i=0;i<100;i++){if(check())return;await pause(20);}throw Error('Timed out waiting for screen');}
+ async function backTo(title){history.back();await until(()=>heading()===title);}
+ try{
+  assert(!$('login').hidden&&$('accountMenu').hidden,'Initially signed out');
+  $('accountButton').click();assert($('accountMenu').hidden,'Signed-out button opens login only');
+  await signIn('000000','synthetic123');
+  assert(heading()==='마이홈','Signed in home');
+  $('accountButton').click();assert(!$('accountMenu').hidden&&signOutCalls===0,'Account menu opened without logout');
+  const bounds=$('accountMenu').getBoundingClientRect();
+  assert(bounds.left>=0&&bounds.right<=innerWidth,'Account menu fits viewport');
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));assert($('accountMenu').hidden,'Escape closes');
+  $('accountButton').click();$('accountManage').click();await until(()=>heading()==='개인설정');
+  await backTo('마이홈');
+  await portalNavigate('apply');assert(heading()==='근태신청','Application menu');
+  await approvalRouteEditor('apply',{draft:{reason:'SYNTHETIC_DRAFT'}});
+  assert(!JSON.stringify(history.state).includes('SYNTHETIC_DRAFT'),'Do not persist draft in history');
+  await backTo('근태신청');
+  assert(lastOptions?.draft?.reason==='SYNTHETIC_DRAFT','Editor back restores draft in memory');
+  await portalNavigate('leave');await backTo('근태신청');
+  assert(!lastOptions?.draft,'Previous draft not replayed');
+  await backTo('마이홈');
+  await portalNavigate('attendance');const oldLength=history.length;
+  await portalNavigate('attendance');assert(history.length===oldLength,'Repeated page does not duplicate history');
+  await backTo('마이홈');
+  $('accountButton').click();window.confirm=()=>false;$('accountLogout').click();assert(signOutCalls===0,'Cancel logout');
+  $('accountButton').click();window.confirm=()=>true;$('accountLogout').click();await until(()=>$('login').hidden===false);
+  assert(signOutCalls===1&&pushStopCalls===1&&!portalSession&&$('accountMenu').hidden,'Explicit logout clears session and push');
+  document.body.dataset.accountHistoryTest='PASS';
+ }catch(e){document.body.dataset.accountHistoryTest='FAIL';document.body.dataset.testError=e.message;}
+})();
+</script></body></html>

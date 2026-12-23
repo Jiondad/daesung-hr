@@ -17,10 +17,12 @@ function mountPortalMenu(){
   button(menu,'로그아웃',logout);
   if(typeof refreshReferenceBadge==='function')void refreshReferenceBadge();
 }
-async function portalNavigate(id,options={}){
+async function portalNavigate(id,options={},{history:historyMode='push'}={}){
   if(!portalSession)return;
   const entry=portalMenus().find(m=>m[0]===id);
   if(!entry)throw Error('접근할 수 없는 메뉴입니다.');
+  if(typeof closeAccountMenu==='function')closeAccountMenu();
+  if(typeof portalHistoryRecord==='function')portalHistoryRecord(id,options,historyMode);
   for(const b of get('menu').querySelectorAll('button[data-page]')){
     const active=b.dataset.page===id;b.classList.toggle('active',active);
     if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');

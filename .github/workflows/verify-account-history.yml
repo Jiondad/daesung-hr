@@ -1,0 +1,38 @@
+name: Verify account menu and navigation history
+on:
+  push:
+    paths:
+      - 'portal/account-menu.css'
+      - 'portal/portal-history.js'
+      - 'portal/auth.js'
+      - 'portal/portal.js'
+      - 'portal/navigation.js'
+      - 'portal/settings.js'
+      - 'portal/index.html'
+      - 'tests/portal-account-history.html'
+      - '.github/workflows/verify-account-history.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise account actions and browser Back
+        shell: bash
+        run: |
+          set -eu
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          python3 -m http.server 8767 --bind 127.0.0.1 > "$RUNNER_TEMP/account-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -s -o /dev/null http://127.0.0.1:8767/tests/portal-account-history.html; then break; fi
+            sleep 1
+          done
+          for SIZE in 1440,900 390,850 320,700; do
+            "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size="$SIZE" --user-data-dir="$RUNNER_TEMP/account-test-$SIZE" --virtual-time-budget=10000 --dump-dom "http://127.0.0.1:8767/tests/portal-account-history.html" > "$RUNNER_TEMP/account-$SIZE.html"
+            grep -oE 'data-(account-history-test|test-error)="[^"]*"' "$RUNNER_TEMP/account-$SIZE.html" || true
+            grep -q 'data-account-history-test="PASS"' "$RUNNER_TEMP/account-$SIZE.html"
+          done

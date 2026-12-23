@@ -22,6 +22,9 @@ function reset({preserveSession=false}={}) {
   get('activate').hidden = true;
   get('credentials').reset();
   get('activationForm').reset();
+  if(get('accountMenu'))get('accountMenu').hidden=true;
+  get('accountButton').setAttribute('aria-controls','login');
+  if(typeof portalHistoryReset==='function')portalHistoryReset();
   get('accountButton').setAttribute('aria-expanded',restoring?'false':'true');
   get('accountButton').setAttribute('aria-label','마이페이지 로그인');
   get('accountButton').title='마이페이지 로그인';

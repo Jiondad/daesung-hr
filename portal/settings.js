@@ -1,4 +1,6 @@
-async function approvalRouteEditor(back='settings',returnOptions={}){
+async function approvalRouteEditor(back='settings',returnOptions={},{fromHistory=false}={}){
+  if(!fromHistory&&typeof portalHistoryOpenApproval==='function')portalHistoryOpenApproval(back,returnOptions);
+  const returnToParent=message=>typeof portalHistoryReturnApproval==='function'?portalHistoryReturnApproval(back,returnOptions,message):portalNavigate(back,returnOptions).then(()=>{if(message)get('message').textContent=message;});
   const p=panel('기본 결재선 편집');
   const [org,members]=await Promise.all([rpc('hr_organization'),rpc('hr_my_route_members')]);
   if(!members||!Array.isArray(members.approvers)||!Array.isArray(members.references))throw Error('결재선 정보를 조회할 수 없습니다.');
@@ -56,14 +58,14 @@ async function approvalRouteEditor(back='settings',returnOptions={}){
   }
   search.oninput=renderTree;renderOrder();renderTree();
   const actions=add(p,'div');actions.className='actions';
-  button(actions,'취소',()=>portalNavigate(back,returnOptions));
+  button(actions,'취소',()=>returnToParent());
   button(actions,'저장',async()=>{
     if(!selected.length)throw Error('결재자를 지정하세요.');
     const sameApprovers=selected.length===initial.length&&selected.every((v,i)=>v===initial[i]);
     const sameRefs=references.length===initialRefs.length&&references.every((v,i)=>v===initialRefs[i]);
-    if(sameApprovers&&sameRefs)return portalNavigate(back,returnOptions);
+    if(sameApprovers&&sameRefs)return returnToParent();
     if(selected.includes(portalSession.id)&&!sameApprovers)throw Error('기존 시험용 본인 결재선은 유지할 수 있습니다. 새 결재선은 다른 활성 직원으로 지정하세요.');
-    await rpc('hr_save_route_members',{p_approvers:selected,p_references:references});await portalNavigate(back,returnOptions);get('message').textContent='결재선과 참조자를 저장했습니다.';
+    await rpc('hr_save_route_members',{p_approvers:selected,p_references:references});await returnToParent('결재선과 참조자를 저장했습니다.');
   });
 }
 async function personalSettings(){
