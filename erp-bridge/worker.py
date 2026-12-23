@@ -15,7 +15,7 @@ LOG = logging.getLogger("hr-erp")
 FIELDS = ("dt_yymm", "dt_day", "cd_emp", "cd_dilig", "fg_work", "fg_penal",
           "fg_money", "e_descr", "user_id", "use_date", "week_cls", "input_cls")
 CODEBOOK = {"02":"1","03":"0","06":"0","07":"1","08":"0","09":"1",
-            "13":"1","14":"0","15":"0","17":"1","19":"1","20":"1","22":"1"}
+            "13":"1","14":"0","15":"0","17":"1","19":"0","20":"1","22":"1"}
 
 
 class Hold(Exception):

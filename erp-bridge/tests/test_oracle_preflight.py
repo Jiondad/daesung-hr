@@ -74,6 +74,9 @@ class PreflightTest(unittest.TestCase):
         self.assertTrue(all(s.startswith("SELECT ") for s,_ in c.calls[1:]))
         self.assertNotIn("INTERNAL_IDX",str(result))
         self.assertNotIn("INTERNAL_KEY",str(result))
+    def test_parental_leave_codebook_value(self):
+        self.assertEqual(CODEBOOK["19"],"0")
+
     def test_mismatch_and_duplicate_codebook(self):
         codes=list(CODEBOOK.items());codes.remove(("02","1"));codes.extend([("02","0"),("17","1")])
         c=FakeConnection(codes=codes)

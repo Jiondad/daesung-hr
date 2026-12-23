@@ -3,13 +3,13 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from worker import Oracle, Hold, FIELDS, canonical, Queue, step
+from worker import Oracle, Hold, FIELDS, CODEBOOK, canonical, Queue, step
 
 RID="00000000-0000-4000-a000-000000000001"
 
 def row(day="20261230",week="4",code="02"):
     return dict(request_id=RID,dt_yymm="202612",dt_day=day,cd_emp="000101",cd_dilig=code,
-                fg_work="0",fg_penal="0",fg_money="1",e_descr="테스트",user_id="000101",
+                fg_work="0",fg_penal="0",fg_money=CODEBOOK[code],e_descr="테스트",user_id="000101",
                 use_date="20261223090000",week_cls=week,input_cls="Y")
 
 class FakeDB:
@@ -47,7 +47,8 @@ class Cursor:
         elif sql.startswith("SELECT HOLIDAY_CLS"):
             self.data=[("1" if self.db.holiday else "0","4" if params["day"]=="20261230" else "5")]
         elif sql.startswith("SELECT FG_MONEY"):
-            self.data=[("0" if self.db.mismatch else "1",)]
+            value=CODEBOOK[params["code"]]
+            self.data=[(("1" if value=="0" else "0") if self.db.mismatch else value,)]
         elif sql.startswith("SELECT LENGTHB"):
             self.data=[(len(params["descr"].encode()),)]
         elif sql.startswith("INSERT INTO ERP.E_DILDAY"):
@@ -96,6 +97,19 @@ class WorkerTest(unittest.TestCase):
     def test_codebook_mismatch(self):
         self.db.mismatch=True
         with self.assertRaisesRegex(Hold,"CODEBOOK_MISMATCH"): self.submit(row())
+    def test_parental_leave_erp_unpaid(self):
+        self.assertEqual(CODEBOOK["19"],"0")
+        self.submit(row(code="19"))
+        actual=self.db.rows[("20261230","000101")]
+        self.assertEqual((actual["cd_dilig"],actual["fg_money"],actual["input_cls"]),("19","0","Y"))
+    def test_parental_leave_paid_payload_rejected(self):
+        r=row(code="19");r["fg_money"]="1"
+        with self.assertRaisesRegex(Hold,"INVALID_PAYLOAD"): self.submit(r)
+        self.assertEqual(self.db.inserts,0)
+    def test_parental_leave_paid_erp_setting_held(self):
+        self.db.mismatch=True
+        with self.assertRaisesRegex(Hold,"CODEBOOK_MISMATCH"): self.submit(row(code="19"))
+        self.assertEqual(self.db.inserts,0)
     def test_byte_limit(self):
         r=row();r["e_descr"]="가"*34
         with self.assertRaisesRegex(Hold,"DESCRIPTION_BYTE_LIMIT"): self.submit(r)
