@@ -1,0 +1,37 @@
+name: Verify ERP bridge candidate
+on:
+  push:
+    paths:
+      - 'erp-bridge/**'
+      - '.github/workflows/verify-erp-bridge.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Oracle transaction contract (mock)
+        run: python3 -m unittest discover -s erp-bridge/tests -v
+      - name: PostgreSQL isolated fixture
+        env:
+          PGPASSWORD: synthetic_only
+        run: |
+          set -eu
+          for sql in erp-bridge/tests/pg_fixture.sql erp-bridge/setup/postgres.sql erp-bridge/tests/pg_assert.sql; do
+            psql -h 127.0.0.1 -U postgres -d synthetic -v ON_ERROR_STOP=1 -f "$sql"
+          done
