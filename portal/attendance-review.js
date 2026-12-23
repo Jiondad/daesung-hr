@@ -68,6 +68,12 @@ function renderAttendanceReport(host,review,person,employeeNo,month){
   if(known.some(n=>n<review.days.length))add(notes,'p','일부 또는 전체 ERP 실적 미연계: 본인확인은 현재 조회된 내역에 대해서만 기록됩니다.');
   return report;
 }
+function setAttendancePrintMode(panel,active){
+  document.documentElement.classList.toggle('attendance-printing-root',active);
+  document.body.classList.toggle('printing',active);
+  document.body.classList.toggle('attendance-printing',active);
+  panel.classList.toggle('printMe',active);
+}
 async function monthlyAttendance(){
   const p=panel('사원별 월간 근태현황');p.classList.add('monthly-attendance');
   const toolbar=add(p,'div');toolbar.className='staffTools attendance-toolbar';
@@ -100,8 +106,8 @@ async function monthlyAttendance(){
   }
   print.onclick=()=>{
     if(!review)return;
-    p.classList.add('printMe');document.body.classList.add('printing','attendance-printing');
-    try{window.print();}finally{p.classList.remove('printMe');document.body.classList.remove('printing','attendance-printing');}
+    setAttendancePrintMode(p,true);
+    try{window.print();}finally{setAttendancePrintMode(p,false);}
   };
   check.onclick=async()=>{
     if(check.disabled||target!==portalSession.id||!review)return;

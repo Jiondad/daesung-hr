@@ -1,13 +1,15 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>Attendance print regression</title>
-<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/attendance-review.css"></head>
-<body class="printing attendance-printing"><header><div class="brand">대성스틸</div></header><div class="layout"><aside>메뉴</aside><main><p id="message"></p><div id="workspace"><section class="module monthly-attendance printMe"><h1>사원별 월간 근태현황</h1><div class="staffTools attendance-toolbar"><button>본인확인</button><label>조회년월<input type="month" value="2026-12"></label></div><div class="attendance-result" id="report"></div></section></div></main></div>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Attendance print regression</title>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/home-mobile.css"><link rel="stylesheet" href="../portal/pay.css"><link rel="stylesheet" href="../portal/attendance-review.css"><link rel="stylesheet" href="../portal/notices.css"><link rel="stylesheet" href="../portal/reference.css"><link rel="stylesheet" href="../portal/document-list.css"></head>
+<body><header><div class="brand">대성스틸</div></header><div class="layout"><aside>메뉴</aside><main><p id="message"></p><div id="workspace"><section class="module monthly-attendance"><h1>사원별 월간 근태현황</h1><div class="staffTools attendance-toolbar"><button>본인확인</button><label>조회년월<input type="month" value="2026-12"></label></div><div class="attendance-result" id="report"></div></section></div></main></div>
 <script>
 function add(parent,tag,value){const e=document.createElement(tag);e.textContent=value||'';parent.append(e);return e;}
 function table(parent,headings){const c=add(parent,'div');c.className='scrollTable';const t=add(c,'table');const h=t.insertRow();headings.forEach(v=>add(h,'th',v));return t;}
 </script>
 <script src="../portal/attendance-review.js"></script>
 <script>
-const days=Array.from({length:31},(_,i)=>{const date='2026-12-'+String(i+1).padStart(2,'0');const day=new Date(date+'T00:00:00Z').getUTCDay();return {work_date:date,is_workday:day!==0&&day!==6,calendar_label:day===0||day===6?'주말':'정상근무일',approved_kinds:i===1?['연차휴가']:i===2?['오전 반차']:i===4?['오후 반차','교육/훈련']:[],clock_in:i===30?null:'8:05:59',clock_out:i===30?null:'17:10:10',late_minutes:i===0?29:i===1?61:i===2?14:0,early_minutes:i===0?15:0,out_minutes:i===3?90:0,overtime_hours:i===1?2.5:0,overnight_hours:0,night_hours:null,special_15_hours:i===4?1.5:0,special_20_hours:i===5?2:0,special_25_hours:i===5?0.5:0};});
+const testParams=new URLSearchParams(location.search);
+const dense=testParams.has('dense');
+const days=Array.from({length:31},(_,i)=>{const date='2026-12-'+String(i+1).padStart(2,'0');const day=new Date(date+'T00:00:00Z').getUTCDay();return {work_date:date,is_workday:day!==0&&day!==6,calendar_label:day===0||day===6?'주말':'정상근무일',approved_kinds:dense?['오후 반차','교육/훈련']:i===1?['연차휴가']:i===2?['오전 반차']:i===4?['오후 반차','교육/훈련']:[],clock_in:i===30?null:'8:05:59',clock_out:i===30?null:'17:10:10',late_minutes:i===0?29:i===1?61:i===2?14:0,early_minutes:i===0?15:0,out_minutes:i===3?90:0,overtime_hours:i===1?2.5:0,overnight_hours:0,night_hours:null,special_15_hours:i===4?1.5:0,special_20_hours:i===5?2:0,special_25_hours:i===5?0.5:0};});
 const data={days,summary:{annual_days:2,overtime_hours:2.5,special_hours:4,overtime_known_days:31,special_known_days:31,calendar_days:31},confirmation:{state:'confirmed',confirmed_at:'2026-12-22T01:23:00Z'}};
 const report=renderAttendanceReport(document.getElementById('report'),data,'테스트 사원','000000','2026-12');
 const rows=report.querySelectorAll('.attendance-day-table tr');
@@ -19,5 +21,13 @@ if(read(rows[0]).slice(5,8).join(',')!=='지각,조퇴,외출')throw Error('Minu
 if(first.slice(3,14).join(',')!=='08:05,17:10,0.5,0.5,0.0,0.0,0.0,—,0.0,0.0,0.0')throw Error('Clock / decimal display failed');
 if(total.join(',')!=='합계,1.5,0.5,1.5,2.5,0.0,—,1.5,2.0,0.5'||rows[32].cells[0].colSpan!==5||!rows[32].closest('tfoot'))throw Error('Totals failed: '+total);
 if(attendanceHourText(attendanceHourTenths(null,true))!=='—'||attendanceHourText(attendanceHourTenths(0,true))!=='0.0'||attendanceHourText(attendanceHourTenths(45,true))!=='1.0'||attendanceClock('09:05:12')!=='09:05')throw Error('Missing/zero/half-hour logic failed');
+// Print-only test sentinel verifies that the last note is not clipped.
+report.querySelector('.attendance-report-notes p:last-child').append(' [A4-END]');
+const panel=document.querySelector('.monthly-attendance');
+setAttendancePrintMode(panel,true);
+if(!document.documentElement.classList.contains('attendance-printing-root')||!document.body.classList.contains('attendance-printing')||!panel.classList.contains('printMe'))throw Error('Root printing state missing');
+setAttendancePrintMode(panel,false);
+if(document.documentElement.classList.contains('attendance-printing-root')||document.body.classList.contains('printing')||panel.classList.contains('printMe'))throw Error('Print state cleanup failed');
+setAttendancePrintMode(panel,true);
 document.body.dataset.attendanceTest='PASS';
 </script></body></html>

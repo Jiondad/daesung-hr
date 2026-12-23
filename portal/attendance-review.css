@@ -35,11 +35,19 @@
 }
 @page attendance-month {size:A4 portrait;margin:8mm 9mm}
 @media print{
- body.attendance-printing,html:has(body.attendance-printing){background:white!important}
- .attendance-printing #workspace .module.monthly-attendance{padding:0;margin:0;border:0;max-width:none;width:100%;box-shadow:none;background:white}
+ /* The named page must start at the document root, not at a nested report.
+    The screen layout's viewport minimum height can otherwise leave an empty last page. */
+ html.attendance-printing-root,body.attendance-printing{page:attendance-month;background:white!important;margin:0!important;padding:0!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+ .attendance-printing .layout,.attendance-printing .layout main,.attendance-printing #workspace,
+ .attendance-printing #workspace .module.monthly-attendance,.attendance-printing .attendance-result,.attendance-printing .attendance-report{
+   display:block!important;width:100%!important;max-width:none!important;min-width:0!important;
+   height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;
+   overflow:visible!important;break-before:auto;break-after:auto;
+ }
+ .attendance-printing #workspace .module.monthly-attendance{border:0;border-radius:0;box-shadow:none;background:white}
  .attendance-printing .monthly-attendance>h1,.attendance-printing .attendance-toolbar{display:none!important}
  .attendance-printing #workspace .printMe::after{display:none!important;content:none!important}
- .attendance-printing .attendance-report{page:attendance-month;max-width:none;margin:0;width:100%;color:#1d3137;print-color-adjust:exact;-webkit-print-color-adjust:exact;font-size:10px;line-height:1.2}
+ .attendance-printing .attendance-report{max-width:none;margin:0;width:100%;color:#1d3137;print-color-adjust:exact;-webkit-print-color-adjust:exact;font-size:10px;line-height:1.2}
  .attendance-printing .attendance-result,.attendance-printing .scrollTable{overflow:visible!important;max-height:none!important;width:100%;margin:0;padding:0}
  .attendance-printing .attendance-report-head{display:flex;gap:5px;margin:0 0 3px;padding:1px 0 4px;break-inside:avoid;align-items:center}
  .attendance-printing .attendance-print-title{display:block}
