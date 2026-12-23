@@ -1,0 +1,38 @@
+name: Verify responsive document list
+on:
+  push:
+    paths:
+      - 'portal/documents.js'
+      - 'portal/document-list.css'
+      - 'portal/index.html'
+      - 'portal/portal.js'
+      - 'portal/portal.css'
+      - 'css/app.css'
+      - 'tests/document-list-mobile.html'
+      - '.github/workflows/verify-document-mobile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise approval cards and desktop table
+        shell: bash
+        run: |
+          set -eu
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/document-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -s -o /dev/null http://127.0.0.1:8765/tests/document-list-mobile.html; then break; fi
+            sleep 1
+          done
+          "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size=1440,900 --user-data-dir="$RUNNER_TEMP/document-test" --virtual-time-budget=11000 --dump-dom http://127.0.0.1:8765/tests/document-list-mobile.html > "$RUNNER_TEMP/document-test.html"
+          if ! grep -q 'data-document-test="PASS"' "$RUNNER_TEMP/document-test.html"; then
+            grep -oE 'data-(document-test|test-error)="[^"]*"' "$RUNNER_TEMP/document-test.html" || true
+            exit 1
+          fi
+          grep -oE 'data-widths="[^"]*"' "$RUNNER_TEMP/document-test.html"

@@ -1,0 +1,45 @@
+/* Desktop keeps one semantic table; compact screens lay each document out as a card. */
+.document-list-table .document-cell-label{display:none}
+.document-list-table .document-cell-value{overflow-wrap:anywhere}
+@media screen and (min-width:901px){
+  .document-list-table{min-width:640px}
+}
+@media screen and (max-width:900px){
+  .documents-module .document-list-scroll{overflow:visible;margin:12px 0 0;min-width:0}
+  .documents-module .document-list-table{display:block;width:100%;min-width:0;border-collapse:separate;font-size:13px}
+  .document-list-table>tbody{display:grid;gap:9px;min-width:0}
+  .document-list-table .document-list-header{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+  }
+  .document-list-table .document-list-row{
+    display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);
+    grid-template-areas:"owner status" "period kind" "reason reason" "actions actions";
+    gap:8px 12px;min-width:0;padding:10px 12px;background:#fff;
+    border:1px solid #dce6e4;border-radius:7px;align-items:start;
+  }
+  .documents-module .document-list-table .document-list-row>td{display:block;min-width:0;
+    width:auto;padding:0;border:0;text-align:left;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+  .document-list-table .document-cell-label{display:block;color:var(--muted);font-size:11px;font-weight:400;line-height:1.3;margin-bottom:3px}
+  .document-list-table .document-cell-value{display:block;font-size:13px;line-height:1.45}
+  .document-list-table [data-field="owner"]{grid-area:owner}
+  .document-list-table [data-field="period"]{grid-area:period}
+  .document-list-table [data-field="kind"]{grid-area:kind}
+  .document-list-table [data-field="reason"]{grid-area:reason}
+  .document-list-table [data-field="status"]{grid-area:status;justify-self:end;text-align:right!important}
+  .document-list-table [data-field="owner"] .document-cell-value{font-size:14px;font-weight:500}
+  .document-list-table [data-field="period"] .document-cell-value{font-variant-numeric:tabular-nums}
+  .document-list-table [data-field="reason"] .document-cell-value{white-space:pre-wrap}
+  .document-list-table [data-field="status"] .document-cell-value{
+    display:inline-block;background:#edf2f3;color:#51666b;border-radius:4px;padding:3px 6px;font-size:12px;font-weight:500;text-align:center;
+  }
+  .document-list-table [data-field="status"] .document-cell-value[data-status="진행"]{background:#fbf1d9;color:#815b19}
+  .document-list-table [data-field="status"] .document-cell-value[data-status="승인"]{background:#e0f0e9;color:#22634d}
+  .document-list-table [data-field="status"] .document-cell-value[data-status="반려"]{background:#fbeaec;color:#a23e49}
+  .documents-module .document-list-table .document-list-actions{grid-area:actions;display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #edf1ef;padding-top:8px;margin-top:1px}
+  .documents-module .document-list-table .document-list-actions:empty{display:none}
+  .documents-module .document-list-table .document-list-actions button{flex:1 1 58px;min-width:0;min-height:38px;height:auto;margin:0;padding:6px 8px;line-height:1.35;white-space:nowrap;font-size:13px}
+  .documents-module .document-list-table .document-list-actions button[data-document-action="reject"]{background:#fff;color:#9a3e44;border-color:#d6b7ba}
+  .documents-module .document-list-table .document-list-actions button[data-document-action="cancel"]{background:#fff;color:#53666b;border-color:#c4d1d3}
+  .documents-module .document-list-table .document-list-actions button[data-document-action="reject"]:hover{background:#fff2f2}
+  .documents-module .document-list-table .document-list-actions button[data-document-action="cancel"]:hover{background:#f2f6f6}
+}

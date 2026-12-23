@@ -116,19 +116,31 @@ async function approvalInbox({filter:initialFilter='all'}={}){
 }
 function renderDocumentTable(p,docs,refresh){
   if(!docs.length){add(p,'p','조회된 문서가 없습니다.');return;}
-  const t=table(p,['신청자','기간','구분','사유 / 용도','상태','처리']);
+  const headings=['신청자','기간','구분','사유 / 용도','상태','처리'];
+  const fields=['owner','period','kind','reason','status'];
+  const t=table(p,headings);t.classList.add('document-list-table');t.setAttribute('role','table');
+  t.parentElement.classList.add('document-list-scroll');
+  t.tBodies[0].setAttribute('role','rowgroup');
+  const header=t.rows[0];header.className='document-list-header';header.setAttribute('role','row');
+  for(const th of header.cells){th.scope='col';th.setAttribute('role','columnheader');}
   for(const d of docs){
-    const row=t.insertRow();
-    [d.owner_name+' · '+d.owner_no,selectedPeriod(d.work_dates),d.kind,d.description,[d.status,d.erp_status].filter(Boolean).join(' · ')].forEach(v=>add(row,'td',v));
-    const actions=row.insertCell();
-    if(d.can_decide)for(const [label,approve] of [['승인',true],['반려',false]])button(actions,label,async()=>{await rpc('hr_decide',{p_id:d.id,p_approve:approve});await refresh();});
+    const row=t.insertRow();row.className='document-list-row';row.setAttribute('role','row');
+    const values=[d.owner_name+' · '+d.owner_no,selectedPeriod(d.work_dates),d.kind,d.description,[d.status,d.erp_status].filter(Boolean).join(' · ')];
+    values.forEach((v,i)=>{
+      const cell=add(row,'td');cell.dataset.field=fields[i];cell.setAttribute('role','cell');
+      const label=add(cell,'span',headings[i]);label.className='document-cell-label';label.setAttribute('aria-hidden','true');
+      const value=add(cell,'span',v||'—');value.className='document-cell-value';
+      if(fields[i]==='status')value.dataset.status=d.status;
+    });
+    const actions=row.insertCell();actions.className='document-list-actions';actions.setAttribute('role','cell');
+    if(d.can_decide)for(const [label,approve] of [['승인',true],['반려',false]])button(actions,label,async()=>{await rpc('hr_decide',{p_id:d.id,p_approve:approve});await refresh();}).dataset.documentAction=approve?'approve':'reject';
     if(d.can_cancel)button(actions,'취소',async()=>{
       const reason=prompt('취소 사유를 입력하세요.');
       if(reason===null)return;
       if(!reason.trim()||reason.length>500)throw Error('취소 사유를 1~500자로 입력하세요.');
       await rpc('hr_cancel_request',{p_id:d.id,p_reason:reason.trim()});await refresh();
-    });
-    if(d.can_print)button(actions,'출력',()=>printApprovedCertificate(d.id,refresh));
+    }).dataset.documentAction='cancel';
+    if(d.can_print)button(actions,'출력',()=>printApprovedCertificate(d.id,refresh)).dataset.documentAction='print';
   }
 }
 async function printApprovedCertificate(id,refresh){

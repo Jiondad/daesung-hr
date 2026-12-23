@@ -1,0 +1,76 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Document list responsive regression</title>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/reference.css"><link rel="stylesheet" href="../portal/document-list.css">
+</head><body><header><div class="brand"><i class="mark"></i><strong>대성스틸</strong><span>임직원 마이홈</span></div></header>
+<div class="layout"><aside><nav><button>마이홈</button><button>연차현황</button><button>근태현황</button><button>근태신청</button><button class="active">전자결재함</button></nav></aside><main><p id="message"></p><div id="workspace"></div></main></div>
+<script src="../portal/portal.js"></script><script src="../js/modules/date-range.js"></script><script src="../portal/documents.js"></script>
+<script>
+const conf=new URLSearchParams(location.search),child=conf.has('child');
+let calls=[],refreshes=0;
+const docs=[
+ {id:'pending',owner_name:'가상 직원',owner_no:'000101',kind:'연차휴가',category:'근태',work_dates:['2026-12-30'],description:'개인 사정',status:'진행',is_owner:true,can_decide:true,can_cancel:true},
+ {id:'approved',owner_name:'가상 직원',owner_no:'000102',kind:'오후반차',category:'근태',work_dates:['2026-12-24','2026-12-28'],description:'장문의 사유 및 줄바꿈 확인을 위한 테스트 문서입니다.\n'+('긴내용을검증합니다'.repeat(16)),status:'승인',erp_status:'전송 대기'},
+ {id:'certificate',owner_name:'가상 직원',owner_no:'000103',kind:'경력증명서',category:'경력증명서',work_dates:['2026-12-23'],description:'제출처 확인',status:'승인',can_print:true}
+];
+request=async(path,opt={})=>{
+ const name=path.split('/').pop(),args=JSON.parse(opt.body||'{}');
+ if(name==='hr_portal_documents')return structuredClone(docs);
+ if(name==='hr_reference_inbox')return [];
+ if(name==='hr_decide'||name==='hr_cancel_request'){calls.push([name,args]);return null;}
+ throw Error('Unexpected RPC '+name);
+};
+async function portalNavigate(id,options){refreshes++;await approvalInbox(options);}
+window.prompt=()=> '테스트 사유';
+function assert(x,msg){if(!x)throw Error(msg);}
+async function until(f){for(let i=0;i<30;i++){if(f())return;await new Promise(r=>setTimeout(r,25));}throw Error('action timeout');}
+async function test(){
+ await approvalInbox();await document.fonts.ready;
+ const width=Number(conf.get('width')),mobile=width<=900;
+ assert(innerWidth===width,'viewport '+innerWidth+' != '+width);
+ const tableEl=document.querySelector('.document-list-table'),rows=[...tableEl.querySelectorAll('.document-list-row')];
+ assert(rows.length===3,'three documents');
+ const row=rows[0],cells=[...row.cells],actions=[...row.querySelectorAll('button')];
+ assert(actions.length===3,'actions lost');
+ assert(row.textContent.includes('연차휴가')&&row.textContent.includes('2026-12-30')&&row.textContent.includes('개인 사정'),'document fields lost');
+ if(mobile){
+   assert(getComputedStyle(row).display==='grid','mobile card layout absent');
+   assert(getComputedStyle(cells[2].querySelector('.document-cell-label')).display!=='none','mobile field labels absent');
+   assert(getComputedStyle(cells[2]).wordBreak==='keep-all','broken Korean word wrapping');
+   assert(cells[2].querySelector('.document-cell-value').getBoundingClientRect().width>=54,'kind column too narrow');
+   assert(Math.abs(actions[0].getBoundingClientRect().top-actions[2].getBoundingClientRect().top)<2,'actions do not share a row');
+   assert(actions.every(b=>b.getBoundingClientRect().height>=38&&b.scrollWidth<=b.clientWidth+2),'touch button clipping');
+   assert(rows.every(r=>r.getBoundingClientRect().right<=innerWidth+1&&r.getBoundingClientRect().left>=0),'document card outside viewport');
+   for(const cell of rows.flatMap(r=>[...r.cells])){
+     assert(cell.scrollWidth<=cell.clientWidth+2,'field overflow '+cell.dataset.field);
+   }
+ }else{
+   assert(getComputedStyle(row).display==='table-row','desktop table changed');
+   assert(getComputedStyle(cells[2].querySelector('.document-cell-label')).display==='none','duplicate desktop label');
+   assert(tableEl.querySelector('.document-list-header').cells.length===6,'desktop headings changed');
+ }
+ assert(document.documentElement.scrollWidth<=innerWidth+2,'page horizontal overflow');
+ assert(rows[1].querySelector('.document-list-actions').children.length===0,'read-only action added');
+ assert(rows[2].querySelector('button').textContent==='출력','certificate print missing');
+ row.querySelector('[data-document-action="approve"]').click();await until(()=>refreshes===1);
+ assert(calls[0][0]==='hr_decide'&&calls[0][1].p_id==='pending'&&calls[0][1].p_approve===true,'approval payload changed');
+ await until(()=>document.querySelector('.document-list-row [data-document-action="reject"]'));
+ document.querySelector('.document-list-row [data-document-action="reject"]').click();await until(()=>refreshes===2);
+ assert(calls[1][1].p_approve===false,'reject payload changed');
+ await until(()=>document.querySelector('.document-list-row [data-document-action="cancel"]'));
+ document.querySelector('.document-list-row [data-document-action="cancel"]').click();await until(()=>refreshes===3);
+ assert(calls[2][0]==='hr_cancel_request'&&calls[2][1].p_reason==='테스트 사유','cancel payload changed');
+ await until(()=>document.querySelector('.document-list-table'));
+ document.body.dataset.documentTest='PASS';
+}
+if(child)test().catch(e=>{document.body.dataset.documentTest='FAIL';document.body.dataset.testError=e.message;});
+else{
+ document.body.replaceChildren();const widths=[320,360,390,430,768,900,1280];
+ const frames=widths.map(w=>{const f=document.createElement('iframe');f.style.cssText='display:block;border:0;width:'+w+'px;height:850px';f.src='?child=1&width='+w;document.body.append(f);return f;});
+ const start=Date.now();function poll(){
+  const states=frames.map(f=>f.contentDocument?.body?.dataset.documentTest);
+  if(states.includes('FAIL')){const i=states.indexOf('FAIL');document.body.dataset.documentTest='FAIL';document.body.dataset.testError=widths[i]+'px: '+frames[i].contentDocument.body.dataset.testError;return;}
+  if(states.every(x=>x==='PASS')){document.body.dataset.documentTest='PASS';document.body.dataset.widths=widths.join(',');return;}
+  if(Date.now()-start>9000){document.body.dataset.documentTest='FAIL';document.body.dataset.testError='timeout '+states.join(',');return;}
+  setTimeout(poll,50);
+ }poll();
+}
+</script></body></html>
