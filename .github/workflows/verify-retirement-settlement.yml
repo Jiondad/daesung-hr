@@ -1,0 +1,38 @@
+name: Verify retirement settlement
+on:
+  push:
+    paths:
+      - 'portal/retirement-settlement.js'
+      - 'portal/retirement-settlement.css'
+      - 'portal/portal.js'
+      - 'portal/fiscal.js'
+      - 'portal/index.html'
+      - 'tests/retirement-settlement*'
+      - '.github/workflows/verify-retirement-settlement.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify retirement date and settlement calculation
+        run: node tests/retirement-settlement.test.js
+      - name: Verify administrator UI on PC and mobile
+        shell: bash
+        run: |
+          set -eu
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          python3 -m http.server 8768 --bind 127.0.0.1 > "$RUNNER_TEMP/retirement-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8768/tests/retirement-settlement-ui.html; then break; fi
+            sleep 1
+          done
+          for SIZE in 1440,900 390,850 320,700; do
+            "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size="$SIZE" --user-data-dir="$RUNNER_TEMP/retirement-$SIZE" --virtual-time-budget=10000 --dump-dom http://127.0.0.1:8768/tests/retirement-settlement-ui.html > "$RUNNER_TEMP/retirement-$SIZE.html"
+            grep -oE 'data-(retirement-test|test-error)="[^"]*"' "$RUNNER_TEMP/retirement-$SIZE.html" || true
+            grep -q 'data-retirement-test="PASS"' "$RUNNER_TEMP/retirement-$SIZE.html"
+          done

@@ -1,0 +1,28 @@
+.retirement-panel{border:1px solid #cbd9d6;border-radius:8px;padding:16px;margin:14px 0;color:#233e44;background:#fff;scroll-margin-top:65px}
+.retirement-panel[hidden],.retirement-result[hidden]{display:none}
+.retirement-panel-heading,.retirement-reference-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.retirement-panel-heading h2{margin:0;font-size:17px;font-weight:500}
+.retirement-note{font-size:12px;color:#53666a;margin:8px 0;line-height:1.5}
+.retirement-form h3,.retirement-result h3{font-size:14px;font-weight:500;margin:0 0 8px}
+.retirement-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0}
+.retirement-fields label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;color:#53666a}
+.retirement-fields input,.retirement-fields select{width:100%;box-sizing:border-box;min-width:0;margin:0;font-size:13px}
+.retirement-fields input[readonly]{background:#f1f5f4;color:#425b5d}
+.retirement-reference{background:#f0f5f4;border:1px solid #dce6e4;padding:10px;border-radius:6px;margin:10px 0}
+.retirement-reference-heading small{font-size:11px;color:#53666a}
+.retirement-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0}
+.retirement-metric{background:#fff;border:1px solid #d9e3e0;border-top:2px solid #2d695e;border-radius:5px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.retirement-metric span{font-size:11px;color:#52676a}
+.retirement-metric strong{font-size:20px;font-weight:500;font-variant-numeric:tabular-nums}
+.retirement-total{background:#195950;border-color:#195950;color:white}
+.retirement-total span{color:#dbeee9}
+.retirement-reference details{font-size:12px;margin-top:6px}
+.retirement-reference details summary{cursor:pointer}
+.retirement-verify{margin-top:14px}
+.retirement-confirm{display:flex;align-items:flex-start;gap:7px;font-size:12px;margin-top:8px}
+.retirement-confirm input{width:auto;flex:0 0 auto;margin:3px 0}
+.retirement-actions{display:flex;justify-content:flex-end;margin-top:10px}
+.retirement-result{margin-top:12px;border-top:1px solid #cbd9d6;padding-top:12px}
+.retirement-equation{font-weight:500;font-size:13px;color:#195950}
+.retirement-row-button{white-space:nowrap;font-size:11px!important;padding:4px 8px!important}
+@media(max-width:760px){.retirement-panel{padding:10px}.retirement-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.retirement-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.retirement-metric strong{font-size:18px}.retirement-reference-heading{align-items:flex-start;flex-direction:column}.retirement-metric{padding:7px}.retirement-panel-heading h2{font-size:16px}}

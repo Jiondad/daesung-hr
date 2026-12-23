@@ -1,0 +1,58 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Retirement settlement fixture</title>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/retirement-settlement.css"></head>
+<body><main id="root"><div id="workspace"></div></main><p id="message"></p>
+<script src="../portal/fiscal.js"></script><script src="../portal/retirement-settlement.js"></script><script src="../portal/portal.js"></script>
+<script>
+(async()=>{
+ const assert=(condition,message)=>{if(!condition)throw Error(message)};
+ let isAdmin=true;window.portalIsAdmin=()=>isAdmin;
+ const testToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+ const rows=[{employee_no:'990101',name:'테스트 직원',hire_date:'2023-07-01',as_of:'2023-07-01',opening:5,used:2,balance:3},{employee_no:'990102',name:'미등록 직원',hire_date:'2024-01-01',as_of:null,opening:null,used:null,balance:null}];
+ request=async(path)=>path.includes('hr_leave_usage_summary')?rows:path.includes('/employees?')?rows.map(e=>({employee_no:e.employee_no,department_id:null})):[];
+ window.employeeDepartments=async()=>[];
+ window.employeeDepartmentLookup=()=>()=> '테스트팀';
+ window.orderEmployeesByDepartment=employees=>employees;
+ const change=(el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));};
+ const field=(text)=>Array.from(document.querySelectorAll('.retirement-panel label')).find(l=>l.firstChild?.textContent===text)?.querySelector('input,select');
+ const set=(label,value)=>{const el=field(label);assert(el,'missing field '+label);el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));};
+ const submit=()=>document.querySelector('.retirement-form').requestSubmit();
+ const output=()=>document.querySelector('.retirement-result');
+ const total=()=>document.querySelector('.retirement-total')?.textContent||'';
+ await ledger();
+ assert(document.querySelectorAll('.retirement-row-button').length===2,'ledger integration');
+ document.querySelector('.retirement-row-button').click();
+ await Promise.resolve();
+ assert(!document.querySelector('.retirement-panel').hidden,'panel open');
+ assert(field('현재 장부 잔여연차(일)').value==='3일','ledger balance');
+ change(field('마지막 재직일(퇴직 직전 재직일)'),'2024-07-01');
+ assert(field('정산 기준일 잔여연차(일)').value===''||testToday==='2024-07-01','other date balance');
+ set('정산 기준일 잔여연차(일)','3');
+ submit();
+ assert(!output().hidden&&/참고 정산일수/.test(output().textContent)&&/10일/.test(total()),'reference supplement');
+ set('확인된 입사일 기준 누적연차(일)','26');
+ set('확인된 회계연도 기준 누적연차(일)','19');
+ const check=document.querySelector('.retirement-confirm input');check.checked=true;check.dispatchEvent(new Event('change'));
+ submit();
+ assert(/확인값 기준 최종 정산일수/.test(output().textContent)&&/10일/.test(total()),'verified result');
+ set('확인된 회계연도 기준 누적연차(일)','30');
+ submit();
+ assert(/3일/.test(total())&&/빼지 않았습니다/.test(output().textContent),'no clawback');
+ change(field('마지막 재직일(퇴직 직전 재직일)'),'2025-01-01');
+ assert(output().hidden&&field('정산 기준일 잔여연차(일)').value==='','clear stale result');
+ submit();
+ assert(output().hidden,'missing balance blocks computation');
+ set('정산 기준일 잔여연차(일)','5');submit();
+ assert(/5일/.test(total()),'company favorable');
+ const panel=document.querySelector('.retirement-panel');
+ assert(panel.scrollWidth<=panel.clientWidth+1,'panel horizontal overflow');
+ panel.querySelector('.retirement-panel-heading button').click();
+ assert(panel.hidden,'close');
+ document.querySelectorAll('.retirement-row-button')[1].click();
+ await Promise.resolve();
+ assert(field('현재 장부 잔여연차(일)').value==='미등록','missing baseline');
+ submit();assert(output().hidden,'missing baseline cannot calculate');
+ isAdmin=false;
+ await ledger().then(()=>{throw Error('nonadmin access');},()=>{});
+ document.body.dataset.retirementTest='PASS';
+})().catch(e=>{document.body.dataset.retirementTest='FAIL';document.body.dataset.testError=e.message;console.error(e)});
+</script></body></html>
