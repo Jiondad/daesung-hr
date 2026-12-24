@@ -14,7 +14,6 @@ function mountPortalMenu(){
   for(const [id,label] of portalMenus()){
     const b=button(menu,label,()=>portalNavigate(id));b.dataset.page=id;
   }
-  button(menu,'로그아웃',logout);
   if(typeof refreshReferenceBadge==='function')void refreshReferenceBadge();
 }
 async function portalNavigate(id,options={},{history:historyMode='push'}={}){

@@ -42,6 +42,15 @@ function approvalRouteEditor(back,opts,{fromHistory=false}={}){if(!fromHistory)p
   $('accountButton').click();assert($('accountMenu').hidden,'Signed-out button opens login only');
   await signIn('000000','synthetic123');
   assert(heading()==='마이홈','Signed in home');
+  const assertSidebar=()=>assert([...$('menu').querySelectorAll('button')].every(b=>b.textContent!=='로그아웃'&&b.hasAttribute('data-page')),'Sidebar logout must be absent');
+  assertSidebar();
+  assert($('accountLogout').textContent==='로그아웃','Account menu logout must remain');
+  const originalRole=portalSession.role;
+  for(const role of ['admin','super_admin']){
+    portalSession.role=role;mountPortalMenu();assertSidebar();
+    assert($('menu').querySelector('[data-page="ledger"]'),'Admin navigation missing');
+  }
+  portalSession.role=originalRole;mountPortalMenu();
   $('accountButton').click();assert(!$('accountMenu').hidden&&signOutCalls===0,'Account menu opened without logout');
   const bounds=$('accountMenu').getBoundingClientRect();
   assert(bounds.left>=0&&bounds.right<=innerWidth,'Account menu fits viewport');
