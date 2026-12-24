@@ -91,6 +91,7 @@ function retirementSettlementPanel(host,employees,today){
   const hire=field('입사일','date');hire.readOnly=true;
   const last=field('마지막 재직일(퇴직 직전 재직일)','date');last.required=true;last.max='2100-12-31';
   const current=field('현재 장부 잔여연차(일)','text');current.readOnly=true;
+  const registered=add(form,'p');registered.className='retirement-note';registered.hidden=true;
   const ref=add(form,'div');ref.className='retirement-reference';
   const refHead=add(ref,'div');refHead.className='retirement-reference-heading';
   add(refHead,'strong','자동 계산 참고값');
@@ -126,7 +127,7 @@ function retirementSettlementPanel(host,employees,today){
   function clearResult(){result.hidden=true;result.replaceChildren();status.textContent='';}
   function refreshReference(){
     clearResult();checked.checked=false;statutory.value='';fiscal.value='';prior.value='0';
-    remaining.value=last.value===today&&selected?.balance!=null?String(selected.balance):'';
+    remaining.value=last.value===(selected?.balance_as_of||today)&&selected?.balance!=null?String(selected.balance):'';
     detailHost.replaceChildren();estimate=null;legalRef.textContent=fiscalRef.textContent=diffRef.textContent='—';
     statutory.placeholder=fiscal.placeholder='확인값 입력';
     if(!selected||!last.value)return;
@@ -139,7 +140,7 @@ function retirementSettlementPanel(host,employees,today){
         const t=table(detailHost,['발생일','구분','입사일 기준','회계연도 기준']);
         for(const r of estimate.rows){const tr=t.insertRow();[r.date,r.label,retirementFormat(r.statutory),retirementFormat(r.fiscal)].forEach(v=>add(tr,'td',v));}
       }else add(detailHost,'p','해당 기간에 발생한 참고연차가 없습니다.');
-      if(last.value!==today)status.textContent='현재 잔여연차는 '+today+' 기준입니다. 선택한 날짜의 잔여연차를 직접 입력하세요.';
+      if(last.value!==(selected.balance_as_of||today))status.textContent='조회된 잔여연차는 '+(selected.balance_as_of||today)+' 기준입니다. 선택한 날짜의 잔여연차를 직접 입력하세요.';
     }catch(e){status.textContent=e.message;}
   }
   function selectEmployee(number){
@@ -147,7 +148,10 @@ function retirementSettlementPanel(host,employees,today){
     if(!selected){submit.disabled=true;return;}
     submit.disabled=false;employee.value=selected.employee_no;
     hire.value=selected.hire_date||'';current.value=selected.balance==null?'미등록':retirementFormat(Number(selected.balance));
-    last.min=hire.value||'1900-01-01';last.value=today;
+    last.min=hire.value||'1900-01-01';last.value=selected.last_work_date||today;last.readOnly=!!selected.termination_date;
+    registered.hidden=!selected.termination_date;
+    registered.textContent=selected.termination_date?'등록 퇴사일 '+selected.termination_date+' · 마지막 재직일 '+last.value+' · 장부 기준일 '+(selected.balance_as_of||'미확인'):'';
+    current.parentElement.firstChild.textContent=selected.termination_date?'퇴직 기준 장부 잔여연차(일)':'현재 장부 잔여연차(일)';
     refreshReference();
   }
   employee.onchange=()=>selectEmployee(employee.value);

@@ -1,14 +1,15 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Retirement settlement fixture</title>
 <link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/retirement-settlement.css"></head>
 <body><main id="root"><div id="workspace"></div></main><p id="message"></p>
-<script src="../portal/fiscal.js"></script><script src="../portal/retirement-settlement.js"></script><script src="../portal/annual-opening.js"></script><script src="../portal/portal.js"></script>
+<script src="../portal/fiscal.js"></script><script src="../portal/retirement-settlement.js"></script><script src="../portal/staff-retirement.js"></script><script src="../portal/annual-opening.js"></script><script src="../portal/portal.js"></script>
 <script>
 (async()=>{
  const assert=(condition,message)=>{if(!condition)throw Error(message)};
  let isAdmin=true;window.portalIsAdmin=()=>isAdmin;
  const testToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
  const rows=[{employee_no:'990101',name:'테스트 직원',hire_date:'2023-07-01',as_of:'2023-07-01',opening:5,used:2,balance:3},{employee_no:'990102',name:'미등록 직원',hire_date:'2024-01-01',as_of:null,opening:null,used:null,balance:null}];
- request=async(path)=>(path.includes('hr_leave_usage_summary')||path.includes('hr_annual_leave_ledger'))?rows:path.includes('/employees?')?rows.map(e=>({employee_no:e.employee_no,department_id:null})):[];
+ const retired={employee_no:'990103',name:'퇴사 테스트',hire_date:'2022-01-01',termination_date:'2026-03-01',last_work_date:'2026-02-28',balance_as_of:'2026-02-28',as_of:'2026-01-01',opening:15,used:5,balance:10};
+ request=async(path)=>path.includes('hr_retirement_settlement_summary')?[...rows,retired]:path.includes('hr_annual_leave_ledger')?[...rows,retired]:path.includes('/employees?')?[...rows,retired].map(e=>({employee_no:e.employee_no,department_id:null,termination_date:e.termination_date})):[];
  window.employeeDepartments=async()=>[];
  window.employeeDepartmentLookup=()=>()=> '테스트팀';
  window.orderEmployeesByDepartment=employees=>employees;
@@ -57,6 +58,24 @@
  await Promise.resolve();
  assert(field('현재 장부 잔여연차(일)').value==='미등록','missing baseline');
  submit();assert(output().hidden,'missing baseline cannot calculate');
+ document.querySelector('.retirement-panel-heading button').click();
+ const retiredButton=Array.from(document.querySelectorAll('.staffTools button')).find(b=>b.textContent==='퇴직정산');assert(retiredButton,'retired settlement control');
+ retiredButton.click();await Promise.resolve();
+ assert(field('마지막 재직일(퇴직 직전 재직일)').value==='2026-02-28','registered last work day');
+ assert(field('마지막 재직일(퇴직 직전 재직일)').readOnly,'registered date locked');
+ assert(field('정산 기준일 잔여연차(일)').value==='10','cutoff balance');
+ assert(field('퇴직 기준 장부 잔여연차(일)').value==='10일','retirement balance');
+ window.todaySeoul=()=>testToday;window.staffView='active';window.staffSearch='';let registeredArgs=null,masterArgs=null;
+ window.rpc=async(name,args)=>{assert(name==='hr_register_retirement','registration RPC');registeredArgs=args;return 'registered';};
+ window.master=async args=>{masterArgs=args;};
+ const staffHost=document.createElement('section');workspace.append(staffHost);
+ editRetirementDate(staffHost,{id:'synthetic-id',employee_no:'990101',name:'테스트 직원',hire_date:'2023-07-01',termination_date:null});
+ const editor=staffHost.querySelector('.staff-retirement-editor'),dateField=Array.from(editor.querySelectorAll('label')).find(l=>l.firstChild?.textContent==='퇴사일').querySelector('input');
+ dateField.value='2026-03-01';dateField.dispatchEvent(new Event('input'));
+ const registrationCheck=editor.querySelector('input[type=checkbox]');registrationCheck.checked=true;
+ editor.querySelector('form').requestSubmit();await new Promise(r=>setTimeout(r,0));
+ assert(registeredArgs?.p_date==='2026-03-01'&&registeredArgs?.p_expected_date===null,'registration date payload');
+ assert(masterArgs?.retirementEmployeeNo==='990101'&&window.staffView==='retired','registration opens settlement and retired scope');
  isAdmin=false;
  await ledger().then(()=>{throw Error('nonadmin access');},()=>{});
  document.body.dataset.retirementTest='PASS';

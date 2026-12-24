@@ -1,0 +1,45 @@
+name: Verify retirement registration
+on:
+  push:
+    paths:
+      - 'portal/staff-retirement.js'
+      - 'portal/staff.js'
+      - 'portal/retirement-settlement.js'
+      - 'portal/portal.js'
+      - 'supabase/migrations/20261224034405_hr_retirement_registration.sql'
+      - 'tests/retirement-registration*'
+      - '.github/workflows/verify-retirement-registration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check source and date validation
+        run: |
+          for f in portal/staff-retirement.js portal/staff.js portal/retirement-settlement.js portal/portal.js; do node --check "$f"; done
+          node tests/retirement-settlement.test.js
+          node tests/retirement-registration.test.js
+      - name: Isolated PostgreSQL with synthetic employee and leave ledger
+        env:
+          PGPASSWORD: synthetic_only
+        run: |
+          set -eu
+          for sql in tests/retirement-registration-fixture.sql supabase/migrations/20261224034405_hr_retirement_registration.sql tests/retirement-registration-assert.sql; do
+            psql -h 127.0.0.1 -U postgres -d synthetic -v ON_ERROR_STOP=1 -f "$sql"
+          done

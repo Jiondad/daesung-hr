@@ -83,7 +83,7 @@ async function ledger(year){
   annualOpeningYearControl(p,year);
   const [employees,current,staff,deps]=await Promise.all([
     request('/rest/v1/rpc/hr_annual_leave_ledger',{method:'POST',body:JSON.stringify({p_year:year})}),
-    request('/rest/v1/rpc/hr_leave_usage_summary',{method:'POST',body:JSON.stringify({p_all:true})}),
+    request('/rest/v1/rpc/hr_retirement_settlement_summary',{method:'POST',body:JSON.stringify({p_employee_no:null})}),
     list('employees','select=employee_no,department_id,termination_date'),employeeDepartments()
   ]);
   if(!p.isConnected)return;
@@ -91,7 +91,7 @@ async function ledger(year){
   const departmentByNo=new Map(staff.map(e=>[e.employee_no,departmentFor(e)]));
   const departmentName=e=>departmentByNo.get(e.employee_no)??'미지정';
   const staffByNo=new Map(staff.map(e=>[e.employee_no,e]));
-  const sorted=orderEmployeesByDepartment(employees.filter(e=>!staffByNo.get(e.employee_no)?.termination_date||staffByNo.get(e.employee_no).termination_date>year+'-01-01'),departmentName);
+  const sorted=orderEmployeesByDepartment(employees.filter(e=>!staffByNo.get(e.employee_no)?.termination_date),departmentName);
   const entered=sorted.filter(e=>e.opening!=null);
   const sum=entered.reduce((n,e)=>n+Number(e.opening),0);
   add(p,'p',year+'년 · 등록 '+entered.length+'명 / '+sorted.length+'명 · 기초연차 합계 '+sum.toLocaleString('ko-KR',{maximumFractionDigits:2})+'일 · 미등록 '+(sorted.length-entered.length)+'명').className='annual-opening-summary';
@@ -99,6 +99,13 @@ async function ledger(year){
   add(p,'p','기초연차는 연도별로 별도 저장하며, 수정 사유를 기록합니다. 회기 참고일수는 예상치이며 확정 기초연차와 다를 수 있습니다. 2026년 기존 기록은 조회 전용입니다.');
   const openRetirement=retirementSettlementPanel(p,orderEmployeesByDepartment(current,departmentName),today);
   const editOpening=annualOpeningEditor(p,year);
+  const retirementTools=add(p,'div');retirementTools.className='staffTools';
+  const registeredRetired=orderEmployeesByDepartment(current.filter(e=>e.termination_date),departmentName);
+  if(registeredRetired.length){
+    const label=add(retirementTools,'label','퇴직자 정산 조회');
+    const choice=add(label,'select');for(const e of registeredRetired){const option=add(choice,'option',e.employee_no+' · '+e.name+' · '+e.termination_date);option.value=e.employee_no;}
+    button(retirementTools,'퇴직정산',()=>openRetirement(choice.value)).className='alt';
+  }
   const t=table(p,['No.','부서','사번','성명','입사일','회기 참고일수','기초 기준일','기초연차','사용연차','장부 잔여','기초연차 수정','퇴직정산']);t.classList.add('staff-order-table');
   for(const [index,e] of sorted.entries()){
     const row=t.insertRow();

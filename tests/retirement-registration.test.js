@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict');
+global.retirementDate=require('../portal/retirement-settlement.js').retirementDate;
+const {validStaffRetirementDate}=require('../portal/staff-retirement.js');
+assert.equal(validStaffRetirementDate('2020-01-01','2026-12-24','2026-12-24'),true);
+assert.equal(validStaffRetirementDate('2020-01-01','2026-12-25','2026-12-24'),false);
+assert.equal(validStaffRetirementDate('2020-01-01','2020-01-01','2026-12-24'),false);
+assert.equal(validStaffRetirementDate('2020-01-01','2026-02-30','2026-12-24'),false);
+assert.equal(validStaffRetirementDate('2020-01-01','','2026-12-24'),false);
+console.log('RETIREMENT_REGISTRATION_DATE_PASS');
