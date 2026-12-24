@@ -48,6 +48,7 @@ function approvalRouteEditor(back,opts,{fromHistory=false}={}){if(!fromHistory)p
   const headerRect=brand.parentElement.getBoundingClientRect();
   assert(Math.abs(logoRect.left-headerRect.left)<1&&Math.abs(logoRect.top-headerRect.top)<1&&Math.abs(logoRect.bottom-headerRect.bottom)<1,'White panel reaches all three header edges');
   assert(getComputedStyle(logo).borderRadius==='0px','No dark corner gaps');
+  assert(getComputedStyle(logo).boxShadow.includes('inset')&&getComputedStyle(logo).boxShadow.includes('0px -1px 0px'),'Thin bottom divider without layout shift');
   assert(brand.getBoundingClientRect().height===52,'Existing header height preserved');
   assert(logoRect.height-parseFloat(getComputedStyle(logo).paddingTop)-parseFloat(getComputedStyle(logo).paddingBottom)>=32,'Logo image is visibly taller than the previous version');
   assert(getComputedStyle(brand.parentElement).backgroundColor==='rgb(19, 47, 57)','Dark header preserved');

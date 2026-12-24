@@ -198,7 +198,7 @@ html.portal-restoring #accountButton{pointer-events:none;opacity:.65}
 
 /* Flush company-brand panel: white from the left edge through the full header height. */
 header .portal-brand{margin-left:0}
-header .portal-brand>.brand-logo{display:block;flex:0 0 auto;width:130px;height:52px;padding:6px 20px;object-fit:contain;background:#fff;border-radius:0}
+header .portal-brand>.brand-logo{display:block;flex:0 0 auto;width:130px;height:52px;padding:6px 20px;object-fit:contain;background:#fff;border-radius:0;box-shadow:inset 0 -1px 0 var(--line)}
 header .portal-brand>strong,header .portal-brand>.brand-title{white-space:nowrap}
 @media(max-width:480px){
   header .portal-brand{margin-left:0;margin-right:12px;gap:8px}
