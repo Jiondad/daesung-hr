@@ -14,3 +14,14 @@
 .reference-timeline li span{margin-left:8px;color:#526968}
 .reference-unread{margin-left:8px;color:#9a461d;background:#fff2e6;padding:2px 5px;border-radius:4px}
 @media(max-width:600px){.reference-person{flex-wrap:wrap}.reference-person-tools{flex-shrink:1;justify-content:flex-start}.reference-document{padding:8px}.reference-timeline li span{display:block;margin-left:0}}
+
+/* Team-wide reference selection uses the current eligible roster, independent of search. */
+.route-org .reference-team-picker{max-height:none;overflow:visible;min-width:0;padding:7px 0 9px;margin:0 0 5px;border-bottom:1px solid #e6eeeb}
+.reference-team-picker h3{font-size:12px;font-weight:500;margin:0 0 6px}
+.reference-team-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.reference-team-buttons .reference-team-chip{font-size:12px;min-height:29px;padding:4px 9px;margin:0;border:1px solid #c6d8d4;border-radius:5px;color:#315d54;background:#fff;font-weight:400;white-space:nowrap}
+.reference-team-buttons .reference-team-chip[aria-pressed="mixed"]{border-color:#83ad9f;background:#f0f7f4}
+.reference-team-buttons .reference-team-chip[aria-pressed="true"]{border-color:#82b1a4;background:#dceee7;color:#07574a;font-weight:500}
+.reference-team-buttons .reference-team-chip:disabled{opacity:.5}
+.reference-team-help{display:block;color:var(--muted);font-size:11px;margin-top:5px;line-height:1.4}
+@media(max-width:600px){.reference-team-buttons .reference-team-chip{min-height:32px;padding-inline:8px}}

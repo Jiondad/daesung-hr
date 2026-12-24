@@ -3,7 +3,9 @@
 <script src="../portal/portal.js"></script><script src="../portal/employee-order.js"></script><script src="../js/modules/date-range.js"></script><script src="../portal/attendance-codes.js"></script><script src="../portal/documents.js"></script><script src="../portal/settings.js"></script><script src="../portal/reference.js"></script>
 <script>
 let portalSession={id:'self',name:'신청자',employee_no:'000001'},members={approvers:['approver'],references:[]},saved=null,mode='owner';
-const org={departments:[{id:'dept',name:'관리팀'}],employees:[{id:'self',name:'신청자',department_id:'dept',can_approve:true},{id:'approver',name:'결재 직원',department_id:'dept',can_approve:true},{id:'ref',name:'참조 직원',department_id:'dept',can_approve:true},{id:'inactive',name:'미활성 직원',department_id:'dept',can_approve:false}]};
+const org={departments:[
+ {id:'dept',name:'관리팀'},{id:'sales',name:'영업팀'},{id:'prod',name:'생산팀'},{id:'prod-child',name:'생산1반',parent_id:'prod'}],
+ employees:[{id:'self',name:'신청자',department_id:'dept',can_approve:true},{id:'approver',name:'결재 직원',department_id:'dept',can_approve:true},{id:'ref',name:'참조 직원',department_id:'dept',can_approve:true},{id:'ref2',name:'관리 직원',department_id:'dept',can_approve:true},{id:'inactive',name:'미활성 직원',department_id:'dept',can_approve:false},{id:'sales-ref',name:'영업 직원',department_id:'sales',can_approve:true},{id:'sales-inactive',name:'영업 미활성',department_id:'sales',can_approve:false},{id:'prod-ref',name:'생산 직원',department_id:'prod',can_approve:true},{id:'child-ref',name:'생산 하위 직원',department_id:'prod-child',can_approve:true}]};
 let events=[{id:'11',event:'신청',step:0,actor_name:'신청자',occurred_at:'2026-12-23T01:00:00Z',read_at:null},{id:'12',event:'중간승인',step:1,actor_name:'결재 직원',occurred_at:'2026-12-23T02:00:00Z',read_at:null}];
 const docs=()=>[{id:'doc',owner_name:'신청자',owner_no:'000001',kind:'사외근무',description:'참조 시험 사유',status:events.length===3?'승인':'진행',step:2,route_length:2,work_dates:['2026-12-24'],unread_count:events.filter(e=>!e.read_at).length,events:structuredClone(events)}];
 request=async(path,options={})=>{
@@ -30,10 +32,27 @@ async function test(){
  find('결재선 · 참조자 편집').click();await until(()=>workspace.querySelector('[aria-label="참조 직원 참조자 추가"]'),'route editor');
  assert(workspace.querySelector('[aria-label="결재 직원 참조자 추가"]').disabled,'approver cannot also reference');
  assert(workspace.querySelector('[aria-label="미활성 직원 참조자 추가"]').disabled,'inactive account prohibited');
+ const team=name=>workspace.querySelector('[data-reference-team="'+name+'"]');
+ const selectedNames=()=>[...workspace.querySelectorAll('.reference-row>span')].map(e=>e.textContent);
+ assert([...workspace.querySelectorAll('[data-reference-team]')].map(b=>b.dataset.referenceTeam).join(',')==='관리팀,영업팀,생산팀','team buttons absent or out of order');
+ assert(team('관리팀').textContent.includes('2명')&&team('영업팀').textContent.includes('1명')&&team('생산팀').textContent.includes('2명'),'eligible team counts or descendant membership wrong');
  workspace.querySelector('[aria-label="참조 직원 참조자 추가"]').click();
  assert(workspace.querySelector('[aria-label="참조 직원 결재자 추가"]').disabled,'reference cannot also approve');
+ assert(team('관리팀').getAttribute('aria-pressed')==='mixed','individual selection should mark partial team');
+ team('관리팀').click();
+ assert(team('관리팀').getAttribute('aria-pressed')==='true'&&selectedNames().length===2&&selectedNames().includes('관리 직원'),'management team bulk selection/duplicate guard');
+ const search=workspace.querySelector('input[type="search"]');search.value='참조 직원';search.dispatchEvent(new Event('input',{bubbles:true}));
+ team('영업팀').click();team('생산팀').click();
+ assert(selectedNames().length===5&&selectedNames().includes('영업 직원')&&selectedNames().includes('생산 하위 직원'),'search must not restrict team members');
+ assert(!selectedNames().includes('신청자')&&!selectedNames().includes('결재 직원')&&!selectedNames().some(n=>n.includes('미활성')),'ineligible reference included');
+ team('생산팀').click();assert(selectedNames().length===3&&selectedNames().includes('영업 직원'),'team deselection altered other teams');
+ team('생산팀').click();
+ const child=[...workspace.querySelectorAll('.reference-row')].find(r=>r.querySelector('span').textContent==='생산 하위 직원');
+ child.querySelector('button').click();assert(team('생산팀').getAttribute('aria-pressed')==='mixed'&&selectedNames().length===4,'individual exception from selected team');
+ team('생산팀').click();assert(selectedNames().length===5,'reselect team restores only missing members');
+ assert(document.documentElement.scrollWidth<=innerWidth+2,'team controls overflow');
  find('저장').click();await until(()=>workspace.querySelector('.reference-preview')?.textContent.includes('참조 직원'),'saved preview');
- assert(saved.p_references.length===1&&saved.p_references[0]==='ref'&&saved.p_approvers[0]==='approver','separate payload');
+ assert(saved.p_references.length===5&&new Set(saved.p_references).size===5&&['ref','ref2','sales-ref','prod-ref','child-ref'].every(id=>saved.p_references.includes(id))&&saved.p_approvers.length===1&&saved.p_approvers[0]==='approver','separate and complete team payload');
  assert(workspace.querySelector('textarea').value==='사유 유지 시험','draft preserved');
  mode='ref';portalSession={id:'ref',name:'참조 직원'};token='fixture';
  await approvalInbox({filter:'reference-unread'});

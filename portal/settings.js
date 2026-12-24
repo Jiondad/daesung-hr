@@ -12,11 +12,25 @@ async function approvalRouteEditor(back='settings',returnOptions={},{fromHistory
   const layout=add(p,'div');layout.className='route-editor-grid';
   const tree=add(layout,'div');tree.className='route-org';
   const search=formField(tree,'조직도 검색','input');search.type='search';
+  const teamPicker=add(tree,'div');teamPicker.className='reference-team-picker';
+  add(teamPicker,'h3','팀 전체 참조');
+  const teamButtons=add(teamPicker,'div');teamButtons.className='reference-team-buttons';teamButtons.setAttribute('role','group');teamButtons.setAttribute('aria-label','팀 전체 참조');
+  add(teamPicker,'small','본인·결재자·미활성 계정 제외').className='reference-team-help';
+  const teamNames=['관리팀','영업팀','생산팀'];
+  const teamIds=new Map(teamNames.map(name=>{
+    const ids=new Set(departments.filter(d=>String(d.name).replace(/\s+/g,'')===name).map(d=>d.id));
+    // Include subordinate departments; use a set to avoid duplicates or cycles.
+    let changed=true;
+    while(changed){changed=false;for(const d of departments)if(ids.has(d.parent_id)&&!ids.has(d.id)){ids.add(d.id);changed=true;}}
+    return [name,ids];
+  }));
+  const referenceLimit=59; // Existing hr_save_route_members API limit.
+  const eligibleReference=e=>e.id!==portalSession.id&&e.can_approve&&!selected.includes(e.id);
   const branches=add(tree,'div');
   const right=add(layout,'div');right.className='route-order';
   add(right,'h2','결재 순서');add(right,'p','기안자 · '+portalSession.name);
   const order=add(right,'div');
-  add(right,'h2','참조자');add(right,'p','근태신청 진행 알림을 받으며 승인·반려 권한은 없습니다.');
+  const refHeading=add(right,'h2','참조자');add(right,'p','근태신청 진행 알림을 받으며 승인·반려 권한은 없습니다.');
   const refOrder=add(right,'div');
   function renderOrder(){
     order.replaceChildren();
@@ -29,6 +43,7 @@ async function approvalRouteEditor(back='settings',returnOptions={},{fromHistory
       if(index<selected.length-1)button(buttons,'↓',()=>{[selected[index+1],selected[index]]=[selected[index],selected[index+1]];renderOrder();});
       button(buttons,'삭제',()=>{selected.splice(index,1);renderOrder();renderTree();});
     });
+    refHeading.textContent='참조자'+(references.length?' ('+references.length+'명)':'');
     refOrder.replaceChildren();
     if(!references.length)add(refOrder,'p','지정된 참조자 없음');
     references.forEach((id,index)=>{
@@ -37,7 +52,35 @@ async function approvalRouteEditor(back='settings',returnOptions={},{fromHistory
       button(row,'삭제',()=>{references.splice(index,1);renderOrder();renderTree();}).className='alt';
     });
   }
+  function renderTeamPicker(){
+    teamButtons.replaceChildren();
+    for(const name of teamNames){
+      const ids=teamIds.get(name);
+      // Search filters the visible tree only, never the team-wide selection.
+      const eligible=employees.filter(e=>ids.has(e.department_id)&&eligibleReference(e)).map(e=>e.id);
+      const chosen=eligible.filter(id=>references.includes(id)).length;
+      const all=eligible.length>0&&chosen===eligible.length;
+      const label=name+' '+(chosen?chosen+'/'+eligible.length:eligible.length)+'명';
+      const chip=button(teamButtons,label,()=>{
+        if(all){
+          const remove=new Set(eligible);
+          for(let i=references.length-1;i>=0;i--)if(remove.has(references[i]))references.splice(i,1);
+        }else{
+          const missing=eligible.filter(id=>!references.includes(id));
+          if(references.length+missing.length>referenceLimit)throw Error('참조자는 최대 '+referenceLimit+'명까지 지정할 수 있습니다. 기존 참조자를 일부 해제해 주세요.');
+          references.push(...missing);
+        }
+        renderOrder();renderTree();
+      });
+      chip.type='button';chip.className='reference-team-chip alt';chip.dataset.referenceTeam=name;
+      chip.disabled=!eligible.length;
+      chip.setAttribute('aria-pressed',all?'true':chosen?'mixed':'false');
+      chip.setAttribute('aria-label',name+(all?' 전체 참조 해제':' 전체 참조 추가')+' ('+eligible.length+'명 대상)');
+      chip.title=eligible.length?(all?'이 팀의 참조자 전체 해제':'이 팀의 대상자 전체 추가'):'선택 가능한 활성 직원 없음';
+    }
+  }
   function renderTree(){
+    renderTeamPicker();
     branches.replaceChildren();
     const query=search.value.trim().toLowerCase();
     for(const dept of [...departments,{id:null,name:'미지정'}]){
@@ -51,7 +94,7 @@ async function approvalRouteEditor(back='settings',returnOptions={},{fromHistory
         const disabled=e.id===portalSession.id||!e.can_approve||selected.includes(e.id)||references.includes(e.id);
         const a=button(tools,selected.includes(e.id)?'결재자 ✓':'결재자 추가',()=>{selected.push(e.id);renderOrder();renderTree();});
         a.className='alt';a.disabled=disabled;a.setAttribute('aria-label',e.name+' 결재자 추가');
-        const b=button(tools,references.includes(e.id)?'참조자 ✓':'참조자 추가',()=>{references.push(e.id);renderOrder();renderTree();});
+        const b=button(tools,references.includes(e.id)?'참조자 ✓':'참조자 추가',()=>{if(references.length>=referenceLimit)throw Error('참조자는 최대 '+referenceLimit+'명까지 지정할 수 있습니다.');references.push(e.id);renderOrder();renderTree();});
         b.className='alt';b.disabled=disabled;b.setAttribute('aria-label',e.name+' 참조자 추가');
       }
     }
