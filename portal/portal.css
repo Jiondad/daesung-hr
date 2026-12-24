@@ -149,3 +149,12 @@ html.portal-restoring #accountButton{pointer-events:none;opacity:.65}
 .password-save-status{margin:0;padding:7px 9px;border-radius:4px;background:#edf5f3;color:#275850;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .password-save-status[data-state="error"]{background:#fff2f1;color:#a23e49}
 .settings-form input[aria-invalid="true"]{border-color:#b74b53}
+
+/* Compact, editable attendance reason shortcuts; no submit action. */
+.documents-module .attendance-reason-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;min-width:0}
+.documents-module .attendance-reason-head label{margin:0}
+.attendance-reason-presets{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.documents-module .attendance-reason-chip{width:auto;min-height:26px;padding:3px 10px;margin:0;border:1px solid #d2e3df;border-radius:5px;background:#f0f6f4;color:#285b51;font:inherit;font-size:12px;font-weight:500;line-height:1.4;cursor:pointer}
+.documents-module .attendance-reason-chip:hover,.documents-module .attendance-reason-chip[aria-pressed="true"]{background:#dceee9;border-color:#79a99e;color:#075b49}
+.documents-module .attendance-reason-chip:focus-visible{outline:2px solid #076b59;outline-offset:2px}
+@media screen and (max-width:720px){.documents-module .attendance-reason-chip{min-height:30px;padding-inline:12px}}

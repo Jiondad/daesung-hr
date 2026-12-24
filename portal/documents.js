@@ -32,10 +32,26 @@ async function attendanceApply({draft=null}={}){
   const choices=add(info,'div');choices.className='date-options';
   const range=dateRangeController(from,to,choices,count,()=>attendanceKindUnit(attendance.value));
   const leaveNotice=add(form,'div');leaveNotice.className='route-preview';leaveNotice.setAttribute('role','status');leaveNotice.hidden=true;
-  const reason=formField(form,'사유','textarea');reason.parentElement.className='attendance-reason';reason.rows=3;reason.required=true;reason.maxLength=500;
+  const reasonHost=add(form,'div');reasonHost.className='attendance-reason';
+  const reasonHead=add(reasonHost,'div');reasonHead.className='attendance-reason-head';
+  const reasonLabel=add(reasonHead,'label','사유');reasonLabel.htmlFor='attendance-reason-input';
+  const presets=add(reasonHead,'div');presets.className='attendance-reason-presets';
+  presets.setAttribute('role','group');presets.setAttribute('aria-label','자주 사용하는 사유');
+  const reason=add(reasonHost,'textarea');reason.id='attendance-reason-input';reason.rows=3;reason.required=true;reason.maxLength=500;
+  const presetButtons=['개인사유','병원진료'].map(value=>{
+    const chip=add(presets,'button',value);chip.type='button';chip.className='attendance-reason-chip';
+    chip.setAttribute('aria-pressed','false');
+    chip.onclick=()=>{
+      if(reason.value!==value){reason.value=value;reason.dispatchEvent(new Event('input',{bubbles:true}));}
+    };
+    return chip;
+  });
+  const syncReasonPresets=()=>presetButtons.forEach(chip=>chip.setAttribute('aria-pressed',String(chip.textContent===reason.value.trim())));
+  reason.addEventListener('input',syncReasonPresets);
   const routeHost=add(form,'div');routeHost.className='route-preview';
   add(routeHost,'strong','결재선');
   if(draft){attendance.value=draft.kind;from.value=draft.from;to.value=draft.to;reason.value=draft.reason;range.redraw();}
+  syncReasonPresets();
   const route=await routeDescription(routeHost,true);
   button(routeHost,'결재선 · 참조자 편집',()=>approvalRouteEditor('apply',{draft:{kind:attendance.value,from:from.value,to:to.value,reason:reason.value,selected:range.selected()}}));
   const submit=add(form,'button','근태 상신');

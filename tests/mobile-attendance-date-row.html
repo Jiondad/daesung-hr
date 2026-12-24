@@ -21,6 +21,8 @@ function get(id){return document.getElementById(id)}
 function add(parent,tag,value){const el=document.createElement(tag);el.textContent=value||'';parent.append(el);return el;}
 function panel(title){workspace.replaceChildren();const p=add(workspace,'section');p.className='module';add(p,'h1',title);return p;}
 function button(parent,label,action){const b=add(parent,'button',label);b.type='button';b.onclick=action;return b;}
+const submitted=[];
+async function portalNavigate(){}
 async function request(path,opts){
  const key=path.split('/').at(-1),p=JSON.parse(opts.body);
  if(key==='hr_my_route_members') return {approvers:['1'],references:[]};
@@ -28,6 +30,7 @@ async function request(path,opts){
  if(key==='hr_organization')return {employees:[{id:'1',name:'테스트 결재자'}]};
  if(key==='hr_workdays')return calendarDates(p.p_from,p.p_to).map(work_date=>({work_date,is_workday:true,label:'정상근무일'}));
  if(key==='hr_my_leave_application_capacity')return [{capacity_state:'ready',available_days:10,confirmed_balance:10,pending_days:0}];
+ if(key==='hr_submit_range'){submitted.push(p);return {};}
  if(key==='hr_portal_documents')return [];
  throw Error(key);
 }
@@ -54,7 +57,24 @@ async function verifyFrame(){
  const dateInputs=form.querySelectorAll('input[type=date]');
  assert(dateInputs[0].value==='2026-12-24'&&dateInputs[1].value==='2026-12-24','date values changed');
  assert(!form.querySelector(':scope > button').disabled,'valid request unavailable');
+ const reason=form.querySelector('textarea'),chips=[...form.querySelectorAll('.attendance-reason-chip')];
+ assert(chips.length===2&&chips.map(b=>b.textContent).join(',')==='개인사유,병원진료','reason shortcuts absent or wrong');
+ assert(reason.value==='테스트','existing draft reason overwritten');
+ assert(chips.every(b=>b.type==='button'),'shortcut may submit form');
+ const textRect=reason.getBoundingClientRect();
+ for(const chip of chips){const r=chip.getBoundingClientRect();assert(r.bottom<=textRect.top+1&&r.left>=form.getBoundingClientRect().left-1&&r.right<=form.getBoundingClientRect().right+1,'reason shortcut misplaced');}
+ let edits=0;form.addEventListener('input',e=>{if(e.target===reason)edits++;});
+ chips[0].click();assert(reason.value==='개인사유'&&chips[0].getAttribute('aria-pressed')==='true'&&edits===1,'personal reason autofill not working');
+ chips[1].click();assert(reason.value==='병원진료'&&chips[1].getAttribute('aria-pressed')==='true'&&chips[0].getAttribute('aria-pressed')==='false'&&edits===2,'hospital reason autofill not working');
+ assert(submitted.length===0,'shortcut triggered application submission');
+ reason.value='병원진료 후 복귀';reason.dispatchEvent(new Event('input',{bubbles:true}));
+ assert(chips.every(b=>b.getAttribute('aria-pressed')==='false')&&edits===3,'manual editing blocked');
+ await form.onsubmit({preventDefault(){}});
+ assert(submitted.length===1&&submitted[0].p_description==='병원진료 후 복귀','submitted reason incorrect');
+ chips[0].click();await form.onsubmit({preventDefault(){}});
+ assert(submitted.length===2&&submitted[1].p_description==='개인사유'&&submitted[0].p_key!==submitted[1].p_key,'autofill submission did not update request key');
  await certificateApply();
+ assert(!document.querySelector('.attendance-reason-presets'),'certificate form was changed');
  const [certKind,certDate]=[...document.querySelector('.attendance-form').querySelectorAll(':scope > label')].map(e=>e.getBoundingClientRect());
  assert(sameRow(certKind,certDate),'certificate layout changed');
 }
