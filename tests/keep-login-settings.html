@@ -1,0 +1,128 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Keep login and password change regression</title>
+<script>
+const mode=new URLSearchParams(location.search).get('mode')||'expired';
+sessionStorage.clear();localStorage.clear();
+const seeded={access_token:'TEST_OLD_ACCESS',refresh_token:'TEST_REFRESH_0',expires_at:Date.now()+(mode==='active'||mode==='password'?300000:-1000),user_id:'TEST_AUTH',client_id:'TEST_SESSION'};
+if(mode!=='signin'){
+  const storage=mode==='device'?localStorage:sessionStorage;
+  storage.setItem(mode==='device'?'hr.portal.device-session.v1':'hr.portal.session.v1',JSON.stringify(seeded));
+}
+</script><script src="../portal/session-init.js"></script>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"></head>
+<body><header><button id="accountButton">계정</button></header>
+<div class="layout signed-out" id="portalLayout"><aside id="portalSidebar" hidden><nav id="menu"></nav></aside><main>
+<p id="message" role="status"></p><p id="portalRestoreStatus" role="status">로그인 상태 확인 중…</p>
+<section id="login" class="module"><form id="credentials"><input name="employee_no"><input name="password" type="password"><input name="remember" type="checkbox"><input name="keep_login" type="checkbox"><button>로그인</button></form></section>
+<section id="activate" class="module" hidden><form id="activationForm"><input name="employee_no"><input name="activation_code"><button>변경</button><button id="cancelActivation" type="button">취소</button></form></section><div id="workspace"></div></main></div>
+<script>
+const visible=e=>getComputedStyle(e).display!=='none';
+const initialVisible=visible(document.getElementById('login'));
+let portalSession=null;
+function todaySeoul(){return '2026-12-24';}
+function portalMenus(){return [['home','마이홈'],['settings','계정관리']];}
+function mountPortalMenu(){document.getElementById('menu').textContent='마이홈';}
+async function portalNavigate(page){document.getElementById('workspace').textContent='TEST HOME';}
+function formField(parent,label,type){return add(add(parent,'label',label),type);}
+let refreshCalls=0,passwordGrants=0,updates=0,logoutCalls=0,failOffline=mode==='offline',wrongPassword=false,denyUpdate=false,failGlobalLogout=false,approvedPassword='';
+const user={id:'TEST_AUTH'};
+function response(data,status=200){return new Response(JSON.stringify(data),{status});}
+function issued(n){return {access_token:'TEST_ACCESS_'+n,refresh_token:'TEST_REFRESH_'+n,expires_in:3600,user};}
+window.fetch=async (url,options={})=>{
+  if(url.includes('grant_type=refresh_token')){
+    refreshCalls++;
+    const body=JSON.parse(options.body);
+    if(failOffline)throw new TypeError('offline');
+    if(mode==='revoked')return response({error_code:'refresh_token_not_found'},400);
+    if(!body.refresh_token.startsWith('TEST_REFRESH_'))throw Error('wrong refresh token');
+    return response(issued(refreshCalls));
+  }
+  if(url.includes('grant_type=password')){
+    passwordGrants++;
+    if(wrongPassword)return response({error_code:'invalid_credentials'},400);
+    return response(issued('PASSWORD'));
+  }
+  if(url.includes('/auth/v1/user')&&options.method==='PUT'){
+    if(options.headers.Authorization!=='Bearer TEST_ACCESS_PASSWORD')throw Error('reauth token not used');
+    if(denyUpdate)return response({error_code:'weak_password'},422);
+    updates++;approvedPassword=JSON.parse(options.body).password;return response(user);
+  }
+  if(url.includes('/auth/v1/user'))return response(user);
+  if(url.includes('/auth/v1/logout')){logoutCalls++;if(failGlobalLogout&&url.includes('scope=global'))return response({},503);return new Response(null,{status:204});}
+  if(url.includes('/user_roles?'))return response([{role:'employee'}]);
+  if(url.includes('/employees?'))return response([{id:'TEST_EMP',name:'테스트',employee_no:'000000',termination_date:null}]);
+  throw Error('Unexpected request '+url);
+};
+</script>
+<script src="../portal/portal.js"></script><script src="../portal/settings.js"></script><script src="../portal/auth.js"></script>
+<script>
+function assert(ok,msg){if(!ok)throw Error(msg);}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(check,msg){for(let i=0;i<80;i++){if(check())return;await wait(25);}throw Error(msg);}
+async function test(){
+  if(mode!=='signin')assert(!initialVisible,'login flash before validation');
+  if(mode==='signin'){
+    const form=get('credentials');
+    form.elements.employee_no.value='000000';form.elements.password.value='Synthetic1';form.elements.keep_login.checked=true;
+    await form.onsubmit({preventDefault(){},target:form});
+    assert(portalSession&&portalStoredCredential(true)?.refresh_token==='TEST_REFRESH_PASSWORD','remembered login missing');
+    assert(!sessionStorage.getItem(portalSessionKey),'persistent session stored redundantly');
+    assert(!localStorage.getItem(portalDeviceCredentialKey).includes('Synthetic1'),'password stored');
+    await logout();assert(!portalStoredCredential(true)&&visible(get('login'))&&logoutCalls===1,'explicit logout');
+    return;
+  }
+  if(mode==='revoked'){
+    await until(()=>visible(get('login'))&&!restoringSession,'revoked session not cleared');
+    assert(!peekPortalSession()&&!portalSession&&refreshCalls===1,'revoked credential retained');return;
+  }
+  if(mode==='offline'){
+    await until(()=>restoreRetry,'offline retry not scheduled');
+    assert(!visible(get('login'))&&!!peekPortalSession(),'offline discarded credentials or flashed login');
+    failOffline=false;window.dispatchEvent(new Event('online'));
+  }
+  await until(()=>portalSession&&!restoringSession,'failed authentication restore');
+  assert(!visible(get('login'))&&!get('portalSidebar').hidden,'login visible after restore');
+  if(mode==='expired'||mode==='offline'||mode==='device'){
+    assert(refreshCalls===(mode==='offline'?2:1),'refresh not called once per attempt');
+    assert(token==='TEST_ACCESS_'+refreshCalls,'new access token not used');
+    const saved=portalStoredCredential(mode==='device');
+    assert(saved.refresh_token==='TEST_REFRESH_'+refreshCalls,'rotated token not persisted');
+    if(mode==='device'){
+      const next={...saved,access_token:'TEST_SHARED',refresh_token:'TEST_REFRESH_SHARED'};
+      localStorage.setItem(portalDeviceCredentialKey,JSON.stringify(next));
+      window.dispatchEvent(new StorageEvent('storage',{key:portalDeviceCredentialKey,newValue:JSON.stringify(next)}));
+      assert(token==='TEST_SHARED','tab did not adopt updated token');
+      localStorage.removeItem(portalDeviceCredentialKey);
+      window.dispatchEvent(new StorageEvent('storage',{key:portalDeviceCredentialKey,newValue:null}));
+      assert(!portalSession&&visible(get('login')),'other-tab logout not applied');
+    }
+    return;
+  }
+  if(mode==='active'){
+    const prior=token;
+    await Promise.all([ensurePortalAccess({force:true,rejectedToken:prior}),ensurePortalAccess({force:true,rejectedToken:prior}),ensurePortalAccess({force:true,rejectedToken:prior})]);
+    assert(refreshCalls===1&&token==='TEST_ACCESS_1','concurrent refresh not deduplicated');
+    managedSession.expires_at=Date.now()-1000;persistPortalSession();
+    window.dispatchEvent(new Event('focus'));
+    await until(()=>refreshCalls===2&&!refreshFlight,'foreground refresh not completed');
+    assert(token==='TEST_ACCESS_2','foreground refresh did not replace access token');
+    await logout();assert(!peekPortalSession()&&!portalSession&&visible(get('login')),'logout retained credentials');return;
+  }
+  if(mode==='password'){
+    await personalSettings();
+    const form=document.querySelector('.settings-form'),[current,next,verify]=form.querySelectorAll('input'),status=form.querySelector('.password-save-status');
+    const submit=()=>form.onsubmit({preventDefault(){}});
+    assert(form.noValidate,'native validation can suppress feedback');
+    await submit();assert(status.textContent.includes('현재 비밀번호를 입력'),'missing required feedback');
+    current.value='Old123';next.value='New123';verify.value='Other123';await submit();
+    assert(status.textContent.includes('일치하지')&&passwordGrants===0,'missing mismatch feedback or unnecessary network');
+    verify.value='New123';wrongPassword=true;await submit();
+    assert(status.textContent.includes('올바르지')&&updates===0,'wrong password feedback');
+    current.value='Old123';next.value=verify.value='New123';wrongPassword=false;denyUpdate=true;await submit();
+    assert(status.textContent.includes('정책')&&updates===0,'server policy feedback');
+    current.value='Old123';next.value=verify.value='New123';denyUpdate=false;failGlobalLogout=true;await submit();
+    assert(updates===1&&approvedPassword==='New123','password save did not execute');
+    assert(visible(get('login'))&&!peekPortalSession()&&get('message').textContent.includes('저장되었습니다'),'save succeeded but result not displayed');
+  }
+}
+test().then(()=>document.body.dataset.sessionKeepTest='PASS').catch(e=>{document.body.dataset.sessionKeepTest='FAIL';document.body.dataset.testError=e.message;});
+</script></body></html>

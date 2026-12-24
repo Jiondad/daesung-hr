@@ -3,9 +3,16 @@ const endpoint = 'https://eglcxrzbycpqxyhszimt.supabase.co';
 const apikey = 'sb_publishable_RHIWnn6gkU9LzkGbjrVmOw_3nE4830O';
 const get = id => document.getElementById(id);
 const workspace = get('workspace');
-let token = '', epoch = 0, expiry;
+let token = '', epoch = 0, expiry, managedSession=null, refreshFlight=null;
 const portalSessionKey='hr.portal.session.v1', portalPageKey='hr.portal.page.v1';
-function clearStoredPortalSession(){try{sessionStorage.removeItem(portalSessionKey);sessionStorage.removeItem(portalPageKey);}catch{}}
+function clearStoredPortalSession(){
+  try{sessionStorage.removeItem(portalSessionKey);sessionStorage.removeItem(portalPageKey);}catch{}
+  try{
+    const device=portalStoredCredential(true);
+    // A stale tab must not erase another account's newer remembered session.
+    if(!managedSession||managedSession.persistent&&device?.client_id===managedSession.client_id||!device)localStorage.removeItem(portalDeviceCredentialKey);
+  }catch{}
+}
 function reset({preserveSession=false}={}) {
   if(!preserveSession)clearStoredPortalSession();
   const restoring=preserveSession&&Boolean(peekPortalSession());
@@ -13,6 +20,7 @@ function reset({preserveSession=false}={}) {
   epoch++;
   clearTimeout(expiry);
   token = '';
+  managedSession=null;refreshFlight=null;
   portalSession=null;
   workspace.replaceChildren();
   get('menu').replaceChildren();
@@ -32,14 +40,33 @@ function reset({preserveSession=false}={}) {
 window.addEventListener('pagehide',()=>reset({preserveSession:true}));
 async function request(path, options = {}) {
   const version = epoch;
-  const response = await fetch(endpoint + path, {...options, cache:'no-store',
+  const externalAuthorization=Boolean(options.headers?.Authorization);
+  const authenticated=Boolean(token&&managedSession&&!externalAuthorization&&!path.startsWith('/auth/v1/token')&&!path.startsWith('/auth/v1/logout'));
+  if(authenticated&&typeof ensurePortalAccess==='function')await ensurePortalAccess();
+  if(version!==epoch)throw Error('세션이 변경되었습니다.');
+  const send=()=>fetch(endpoint + path, {...options, cache:'no-store',
     headers:{apikey, ...(token && {Authorization:'Bearer '+token}), 'Content-Type':'application/json', ...options.headers}});
-  if (version !== epoch) throw Error('세션이 변경되었습니다.');
-  if (response.status === 401 && token) {reset();openLogin();}
-  if (!response.ok) throw Error(response.status === 401 ? '다시 로그인해 주세요.' : '요청을 처리하지 못했습니다. 입력값과 계정 권한을 확인하세요.');
-  const body = await response.text();
-  if (version !== epoch) throw Error('세션이 변경되었습니다.');
-  return body ? JSON.parse(body) : null;
+  const sentToken=token;
+  let response=await send();
+  if(version!==epoch)throw Error('세션이 변경되었습니다.');
+  if(response.status===401&&authenticated&&typeof ensurePortalAccess==='function'){
+    await ensurePortalAccess({force:true,rejectedToken:sentToken});
+    if(version!==epoch)throw Error('세션이 변경되었습니다.');
+    // Only safe reads are replayed. Writes remain under the user's control.
+    if(!options.method||['GET','HEAD'].includes(options.method.toUpperCase()))response=await send();
+    else throw Error('로그인 상태를 갱신했습니다. 다시 시도해 주세요.');
+  }
+  if(version!==epoch)throw Error('세션이 변경되었습니다.');
+  if(response.status===401&&token&&!externalAuthorization){
+    reset();openLogin();
+  }
+  if(!response.ok){
+    const error=Error(response.status===401?'다시 로그인해 주세요.':'요청을 처리하지 못했습니다. 입력값과 계정 권한을 확인하세요.');
+    error.status=response.status;throw error;
+  }
+  const body=await response.text();
+  if(version!==epoch)throw Error('세션이 변경되었습니다.');
+  return body?JSON.parse(body):null;
 }
 function add(parent, tag, value) {
   const item = document.createElement(tag);

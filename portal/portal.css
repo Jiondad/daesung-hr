@@ -144,3 +144,8 @@ html.portal-restoring #accountButton{pointer-events:none;opacity:.65}
 @media screen and (max-width:720px){
   .documents-module .attendance-form > .attendance-kind-field{grid-column:1/-1}
 }
+
+/* Keep password-change feedback next to the submit control on every viewport. */
+.password-save-status{margin:0;padding:7px 9px;border-radius:4px;background:#edf5f3;color:#275850;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.password-save-status[data-state="error"]{background:#fff2f1;color:#a23e49}
+.settings-form input[aria-invalid="true"]{border-color:#b74b53}

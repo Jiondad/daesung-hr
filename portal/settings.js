@@ -74,23 +74,50 @@ async function personalSettings(){
   button(p,'기본 결재선 편집',()=>approvalRouteEditor());
   if(typeof mountPushSettings==='function')void mountPushSettings(p);
   add(p,'h2','비밀번호 변경');
-  const form=add(p,'form');form.className='settings-form';
+  const form=add(p,'form');form.className='settings-form';form.noValidate=true;
   const current=formField(form,'현재 비밀번호','input');current.type='password';current.autocomplete='current-password';current.required=true;
   const next=formField(form,'새 비밀번호','input');next.type='password';next.autocomplete='new-password';next.minLength=6;next.maxLength=72;next.required=true;
   const verify=formField(form,'새 비밀번호 확인','input');verify.type='password';verify.autocomplete='new-password';verify.required=true;
-  const submit=add(form,'button','비밀번호 변경');
+  const status=add(form,'p');status.className='password-save-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
+  const submit=add(form,'button','저장');submit.type='submit';
+  const show=(message,kind='error',field=null)=>{
+    status.textContent=message;status.dataset.state=kind;status.hidden=false;
+    [current,next,verify].forEach(x=>x.removeAttribute('aria-invalid'));
+    if(field){field.setAttribute('aria-invalid','true');field.focus();}
+  };
+  form.addEventListener('input',()=>{if(!submit.disabled){status.hidden=true;[current,next,verify].forEach(x=>x.removeAttribute('aria-invalid'));}});
   form.onsubmit=async e=>{
     e.preventDefault();
-    if(!/[A-Za-z]/.test(next.value)||!/[0-9]/.test(next.value)||next.value.length<6||next.value!==verify.value){get('message').textContent='영문·숫자 6자 이상 및 확인값을 확인하세요.';return;}
-    submit.disabled=true;
+    if(submit.disabled)return;
+    if(!current.value){show('현재 비밀번호를 입력하세요.','error',current);return;}
+    if(!next.value){show('새 비밀번호를 입력하세요.','error',next);return;}
+    if(!/[A-Za-z]/.test(next.value)||!/[0-9]/.test(next.value)||next.value.length<6||new TextEncoder().encode(next.value).length>72){show('새 비밀번호는 영문과 숫자를 포함하여 6자 이상으로 입력하세요. (최대 72바이트)','error',next);return;}
+    if(next.value!==verify.value){show('새 비밀번호와 확인 비밀번호가 일치하지 않습니다.','error',verify);return;}
+    if(next.value===current.value){show('현재 비밀번호와 다른 새 비밀번호를 설정하세요.','error',next);return;}
+    const owner=portalSession.authId,employeeNo=portalSession.employee_no,version=epoch;
+    const oldPassword=current.value,newPassword=next.value;
+    submit.disabled=true;[current,next,verify].forEach(x=>x.disabled=true);show('비밀번호를 확인하고 저장 중입니다.','pending');
+    let fresh=null,changed=false;
     try{
-      const fresh=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:portalSession.employee_no+'@hr.daesung.invalid',password:current.value})});
-      if(fresh.user.id!==portalSession.authId)throw Error('계정 확인 실패');
-      await request('/auth/v1/user',{method:'PUT',headers:{Authorization:'Bearer '+fresh.access_token},body:JSON.stringify({password:next.value})});
-      if(typeof pushLogout==='function')await pushLogout();
-      await request('/auth/v1/logout?scope=global',{method:'POST',headers:{Authorization:'Bearer '+fresh.access_token}});
-      reset();openLogin();get('message').textContent='비밀번호를 변경했습니다. 다시 로그인하세요.';
-    }catch(error){get('message').textContent='현재 비밀번호 또는 새 비밀번호를 확인하세요.';}
-    finally{submit.disabled=false;}
+      try{fresh=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:employeeNo+'@hr.daesung.invalid',password:oldPassword})});}
+      catch(error){if([400,401,403].includes(error.status))throw Error('현재 비밀번호가 올바르지 않습니다.');throw Error('인증 서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.');}
+      if(fresh.user?.id!==owner||!fresh.access_token||version!==epoch)throw Error('계정 상태가 변경되었습니다. 다시 로그인하세요.');
+      try{await request('/auth/v1/user',{method:'PUT',headers:{Authorization:'Bearer '+fresh.access_token},body:JSON.stringify({password:newPassword})});}
+      catch(error){if([400,422].includes(error.status))throw Error('새 비밀번호가 인증 서버의 비밀번호 정책을 충족하지 않습니다.');throw Error('비밀번호 변경 결과를 확인하지 못했습니다. 다시 로그인하여 확인하세요.');}
+      changed=true;
+      show('비밀번호가 저장되었습니다. 변경된 비밀번호로 다시 로그인해 주세요.','success');
+      let revoked=true;
+      try{if(typeof pushLogout==='function')await pushLogout();}catch{}
+      try{await request('/auth/v1/logout?scope=global',{method:'POST',headers:{Authorization:'Bearer '+fresh.access_token}});}
+      catch{revoked=false;}
+      reset();openLogin();
+      get('message').textContent='비밀번호가 저장되었습니다. 변경된 비밀번호로 다시 로그인하세요.'+(revoked?'':' 서버 전체 세션 종료 결과는 확인되지 않았습니다.');
+    }catch(error){
+      if(fresh?.access_token&&!changed)try{await request('/auth/v1/logout?scope=local',{method:'POST',headers:{Authorization:'Bearer '+fresh.access_token}});}catch{}
+      if(form.isConnected)show(error.message||'비밀번호 변경에 실패했습니다.');
+    }finally{
+      current.value=next.value=verify.value='';
+      submit.disabled=false;[current,next,verify].forEach(x=>x.disabled=false);
+    }
   };
 }

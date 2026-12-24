@@ -1,0 +1,37 @@
+name: Verify keep login and password settings
+on:
+  push:
+    paths:
+      - 'portal/session-init.js'
+      - 'portal/portal.js'
+      - 'portal/auth.js'
+      - 'portal/settings.js'
+      - 'portal/index.html'
+      - 'tests/keep-login-settings.html'
+      - '.github/workflows/verify-keep-login-settings.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify token renewal, recovery, logout and password feedback with synthetic accounts
+        run: |
+          set -eu
+          for f in portal/session-init.js portal/portal.js portal/auth.js portal/settings.js; do node --check "$f"; done
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          python3 -m http.server 8768 --bind 127.0.0.1 > "$RUNNER_TEMP/session-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8768/tests/keep-login-settings.html; then break; fi
+            sleep 1
+          done
+          for MODE in expired offline revoked device active signin password; do
+            "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size=390,850 --user-data-dir="$RUNNER_TEMP/keep-login-$MODE" --virtual-time-budget=7000 --dump-dom "http://127.0.0.1:8768/tests/keep-login-settings.html?mode=$MODE" > "$RUNNER_TEMP/keep-login-$MODE.html"
+            grep -oE 'data-(session-keep-test|test-error)="[^"]*"' "$RUNNER_TEMP/keep-login-$MODE.html" || true
+            grep -q 'data-session-keep-test="PASS"' "$RUNNER_TEMP/keep-login-$MODE.html"
+            echo "$MODE PASS"
+          done
