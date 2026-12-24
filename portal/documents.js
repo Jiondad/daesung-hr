@@ -38,7 +38,7 @@ async function attendanceApply({draft=null}={}){
   const presets=add(reasonHead,'div');presets.className='attendance-reason-presets';
   presets.setAttribute('role','group');presets.setAttribute('aria-label','자주 사용하는 사유');
   const reason=add(reasonHost,'textarea');reason.id='attendance-reason-input';reason.rows=3;reason.required=true;reason.maxLength=500;
-  const presetButtons=['개인사유','병원진료','오전반차','오후반차'].map(value=>{
+  const presetButtons=['개인사유','병원진료'].map(value=>{
     const chip=add(presets,'button',value);chip.type='button';chip.className='attendance-reason-chip';
     chip.setAttribute('aria-pressed','false');
     chip.onclick=()=>{
@@ -52,6 +52,16 @@ async function attendanceApply({draft=null}={}){
   add(routeHost,'strong','결재선');
   if(draft){attendance.value=draft.kind;from.value=draft.from;to.value=draft.to;reason.value=draft.reason;range.redraw();}
   syncReasonPresets();
+  // Keep the internal ERP attendance kinds unchanged; derive only the default reason.
+  const halfDayReason=()=>attendance.value==='오전 반차'?'오전반차':attendance.value==='오후 반차'?'오후반차':'';
+  let autoHalfDayReason=halfDayReason()===reason.value?reason.value:'';
+  attendance.addEventListener('change',()=>{
+    const next=halfDayReason();
+    // When leaving a half-day type, clear only its untouched default, not a custom reason.
+    const value=next||(autoHalfDayReason&&reason.value===autoHalfDayReason?'':reason.value);
+    autoHalfDayReason=next;
+    if(reason.value!==value){reason.value=value;reason.dispatchEvent(new Event('input',{bubbles:true}));}
+  });
   const route=await routeDescription(routeHost,true);
   button(routeHost,'결재선 · 참조자 편집',()=>approvalRouteEditor('apply',{draft:{kind:attendance.value,from:from.value,to:to.value,reason:reason.value,selected:range.selected()}}));
   const submit=add(form,'button','근태 상신');
@@ -107,7 +117,8 @@ async function attendanceApply({draft=null}={}){
       await checkLeave();
     }catch(e){if(seq===version)hint.textContent='근무달력을 조회하지 못했습니다. 날짜를 다시 선택하세요.';}
   }
-  from.addEventListener('change',updateCalendar);to.addEventListener('change',updateCalendar);attendance.addEventListener('change',updateCalendar);
+  from.addEventListener('change',updateCalendar);to.addEventListener('change',updateCalendar);
+  attendance.addEventListener('change',()=>{requestKey=crypto.randomUUID();void updateCalendar();});
   form.onsubmit=async event=>{
     event.preventDefault();
     if(!calendarReady||!leaveReady||busy||!route.length||!range.selected().length||!reason.value.trim())return;
