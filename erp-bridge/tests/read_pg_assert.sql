@@ -54,7 +54,7 @@ BEGIN
  SET LOCAL ROLE authenticated; PERFORM set_config('request.jwt.claim.sub',auth_a,true);
  IF public.hr_erp_read_take(certificate_id)->'envelope' IS DISTINCT FROM envelope THEN RAISE EXCEPTION 'Envelope missing'; END IF;
  RESET ROLE;
- IF EXISTS(SELECT 1 FROM hr_erp_read.jobs WHERE id=certificate_id AND envelope IS NOT NULL) THEN RAISE EXCEPTION 'Ciphertext retained after use'; END IF;
+ IF EXISTS(SELECT 1 FROM hr_erp_read.jobs q WHERE q.id=certificate_id AND q.envelope IS NOT NULL) THEN RAISE EXCEPTION 'Ciphertext retained after use'; END IF;
  SET LOCAL ROLE authenticated; PERFORM set_config('request.jwt.claim.sub',auth_admin,true);
  other_id:=public.hr_erp_read_start('attendance',b,m);
  denied:=false; BEGIN PERFORM public.hr_erp_read_start('payroll',b,m,NULL,k); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
