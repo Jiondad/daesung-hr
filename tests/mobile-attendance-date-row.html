@@ -54,6 +54,10 @@ async function verifyFrame(){
      const r=el.getBoundingClientRect();assert(r.left>=box.left-1&&r.right<=box.right+1,'date overflows form');
    }
  }else{assert(sameRow(kind,from),'desktop layout changed');}
+ const routeEdit=[...form.querySelectorAll('.route-preview button')].find(b=>b.textContent==='결재선 · 참조자 편집');
+ assert(routeEdit&&routeEdit.parentElement.firstElementChild===routeEdit,'approval route editor is not first');
+ const routeBox=routeEdit.parentElement.getBoundingClientRect(),editBox=routeEdit.getBoundingClientRect();
+ assert(Math.abs(editBox.left-routeBox.left)<=1,'approval route editor not left aligned');
  const dateInputs=form.querySelectorAll('input[type=date]');
  assert(dateInputs[0].value==='2026-12-24'&&dateInputs[1].value==='2026-12-24','date values changed');
  assert(!form.querySelector(':scope > button').disabled,'valid request unavailable');

@@ -63,7 +63,7 @@ async function attendanceApply({draft=null}={}){
     if(reason.value!==value){reason.value=value;reason.dispatchEvent(new Event('input',{bubbles:true}));}
   });
   const route=await routeDescription(routeHost,true);
-  button(routeHost,'결재선 · 참조자 편집',()=>approvalRouteEditor('apply',{draft:{kind:attendance.value,from:from.value,to:to.value,reason:reason.value,selected:range.selected()}}));
+  routeHost.prepend(button(routeHost,'결재선 · 참조자 편집',()=>approvalRouteEditor('apply',{draft:{kind:attendance.value,from:from.value,to:to.value,reason:reason.value,selected:range.selected()}})));
   const submit=add(form,'button','근태 상신');
   let requestKey=crypto.randomUUID(),version=0,quoteVersion=0,busy=false,calendarReady=false,leaveReady=false,restoredDates=draft?.selected??null;
   const needsLeave=()=>['02','17','22'].includes(attendanceKinds.find(k=>k.kind===attendance.value)?.code);
