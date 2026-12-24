@@ -19,6 +19,16 @@ INSERT INTO vault.decrypted_secrets VALUES('hr_webpush_dispatch_token','syntheti
 CREATE TABLE hr_work.wake_count(n int);INSERT INTO hr_work.wake_count VALUES(0);
 CREATE FUNCTION hr_work.push_wake() RETURNS void LANGUAGE sql AS $$ UPDATE hr_work.wake_count SET n=n+1 $$;
 GRANT USAGE ON SCHEMA hr_notice_admin TO authenticated;
+CREATE OR REPLACE FUNCTION hr_work.actor()
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+ select e.id from public.employees e join public.user_roles r on r.user_id=e.auth_user_id
+ where r.user_id=auth.uid() and r.enabled and e.archived_at is null and (e.termination_date is null or e.termination_date>(now() at time zone 'Asia/Seoul')::date)
+$function$
+;
 CREATE OR REPLACE FUNCTION hr_notice_admin.file_is_admin()
  RETURNS boolean
  LANGUAGE sql
@@ -100,16 +110,6 @@ BEGIN
  IF (SELECT count(*) FROM hr_work.notice_attachments a WHERE a.notice_id=nid AND a.removed_at IS NULL AND a.purged_at IS NULL AND a.expires_at>now())>5 THEN RAISE EXCEPTION 'Attachment limit';END IF;
  RETURN result;
 END $function$
-;
-CREATE OR REPLACE FUNCTION hr_work.actor()
- RETURNS uuid
- LANGUAGE sql
- STABLE
- SET search_path TO ''
-AS $function$
- select e.id from public.employees e join public.user_roles r on r.user_id=e.auth_user_id
- where r.user_id=auth.uid() and r.enabled and e.archived_at is null and (e.termination_date is null or e.termination_date>(now() at time zone 'Asia/Seoul')::date)
-$function$
 ;
 \ir ../supabase/migrations/20261224_hr_important_notices.sql
 INSERT INTO public.employees VALUES
