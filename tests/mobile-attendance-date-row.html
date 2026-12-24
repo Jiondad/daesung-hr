@@ -37,7 +37,7 @@ async function request(path,opts){
 const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
 const sameRow=(a,b)=>Math.abs(a.top-b.top)<1;
 async function verifyFrame(){
- const mobile=matchMedia('(max-width:720px)').matches;
+ const mobile=Number(new URLSearchParams(location.search).get('width'))<=720;
  await attendanceApply({draft:{kind:'연차휴가',from:'2026-12-24',to:'2026-12-24',reason:'테스트'}});
  const form=document.querySelector('.attendance-form');
  const [kind,from,to]=[...form.querySelectorAll(':scope > label')].slice(0,3).map(e=>e.getBoundingClientRect());
@@ -60,7 +60,7 @@ async function verifyFrame(){
 }
 (async()=>{
  try{
-   if(location.search==='?frame'){
+   if(new URLSearchParams(location.search).has('width')){
      await verifyFrame();
      document.body.dataset.result='PASS';
      return;
@@ -70,7 +70,7 @@ async function verifyFrame(){
      const frame=document.createElement('iframe');
      frame.style.cssText='display:block;border:0;width:'+width+'px;height:900px';
      const loaded=new Promise(resolve=>frame.onload=resolve);
-     frame.src=location.pathname+'?frame';document.body.append(frame);await loaded;
+     frame.src=location.pathname+'?width='+width;document.body.append(frame);await loaded;
      // The child verifies asynchronous mock data without real ERP or Supabase calls.
      for(let i=0;i<80&&!frame.contentDocument.body.dataset.result;i++)await new Promise(r=>setTimeout(r,25));
      const body=frame.contentDocument.body;
