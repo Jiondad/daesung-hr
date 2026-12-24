@@ -21,7 +21,7 @@ if(!logo||report.querySelector('.pay-brand .mark')||!logo.src.endsWith('/portal/
 function verifyLogo(){
  if(logo.naturalWidth!==590||logo.naturalHeight!==275)throw Error('Original logo did not load');
  const logoBox=logo.getBoundingClientRect(),companyBox=report.querySelector('.pay-brand strong').getBoundingClientRect(),titleBox=report.querySelector('.pay-title').getBoundingClientRect();
- if(logoBox.width<60||Math.abs(logoBox.width/logoBox.height-590/275)>0.04||logoBox.right>companyBox.left+1||companyBox.right>titleBox.left+1)throw Error('Logo sizing or header alignment');
+ if(logoBox.width<60||logoBox.width>70.5||Math.abs(logoBox.width/logoBox.height-590/275)>0.04||logoBox.right>companyBox.left+1||companyBox.right>titleBox.left+1)throw Error('Logo sizing or header alignment');
  document.body.dataset.payrollTest='PASS';
 }
 if(logo.complete)verifyLogo();else logo.addEventListener('load',verifyLogo,{once:true});
