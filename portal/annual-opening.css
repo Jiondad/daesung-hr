@@ -1,0 +1,15 @@
+/* Year-specific annual opening balance management */
+.annual-opening-year{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.annual-opening-year label{display:flex;align-items:center;gap:8px}
+.annual-opening-year input{width:92px;margin:0;min-height:32px}
+.annual-opening-summary{font-weight:500;color:#165a51}
+.annual-opening-editor{border:1px solid #c7dbd5;border-radius:6px;background:#f4f9f7;margin:12px 0;padding:12px}
+.annual-opening-editor[hidden]{display:none!important}
+.annual-opening-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.annual-opening-heading h2{font-size:16px;font-weight:500;margin:0}
+.annual-opening-form{display:grid;grid-template-columns: minmax(90px,130px) minmax(140px,1fr) auto;align-items:end;gap:8px;margin:10px 0}
+.annual-opening-form label{display:grid;gap:4px}
+.annual-opening-form input{width:100%;min-width:0}
+.annual-opening-note{color:var(--muted);font-size:12px}
+.annual-opening-edit{white-space:nowrap;min-width:44px}
+@media(max-width:520px){.annual-opening-form{grid-template-columns:minmax(0,1fr)}.annual-opening-heading h2{font-size:14px}}

@@ -73,27 +73,37 @@ function table(parent, headings) {
   headings.forEach(x=>add(h,'th',x));
   return t;
 }
-async function ledger(){
+async function ledger(year){
   if(!portalIsAdmin())throw Error('관리자만 접근할 수 있습니다.');
   const p=panel('연차관리대장');
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
-  const [employees,staff,deps]=await Promise.all([
+  const currentYear=Number(today.slice(0,4));
+  year=Number.isInteger(year)&&year>=2026&&year<=2100?year:Math.max(2027,currentYear);
+  p.classList.add('annual-opening-ledger');
+  annualOpeningYearControl(p,year);
+  const [employees,current,staff,deps]=await Promise.all([
+    request('/rest/v1/rpc/hr_annual_leave_ledger',{method:'POST',body:JSON.stringify({p_year:year})}),
     request('/rest/v1/rpc/hr_leave_usage_summary',{method:'POST',body:JSON.stringify({p_all:true})}),
-    list('employees','select=employee_no,department_id'),employeeDepartments()
+    list('employees','select=employee_no,department_id,termination_date'),employeeDepartments()
   ]);
   if(!p.isConnected)return;
   const departmentFor=employeeDepartmentLookup(deps);
   const departmentByNo=new Map(staff.map(e=>[e.employee_no,departmentFor(e)]));
   const departmentName=e=>departmentByNo.get(e.employee_no)??'미지정';
-  const sorted=orderEmployeesByDepartment(employees,departmentName);
-  add(p,'p',today+' 기준 · 연차관리 적용 '+sorted.length+'명 · 사용연차는 취소·복원 차감 후 일수이며, 잔여연차에는 추가 부여·소멸 등도 반영됩니다.');
-  add(p,'p','회기 참고일수는 1월 1일 회기 시작과 출근율 80% 이상을 가정한 연초 부여 예상치입니다. 월 개근분은 별도이며 퇴직 정산은 아래 버튼에서 계산합니다.');
-  const openRetirement=retirementSettlementPanel(p,sorted,today);
-  const t=table(p,['No.','부서','사번','성명','입사일','회기 참고일수','기초 기준일','기초연차','사용연차','장부 잔여','퇴직정산']);t.classList.add('staff-order-table');
+  const staffByNo=new Map(staff.map(e=>[e.employee_no,e]));
+  const sorted=orderEmployeesByDepartment(employees.filter(e=>!staffByNo.get(e.employee_no)?.termination_date||staffByNo.get(e.employee_no).termination_date>year+'-01-01'),departmentName);
+  const entered=sorted.filter(e=>e.opening!=null);
+  const sum=entered.reduce((n,e)=>n+Number(e.opening),0);
+  add(p,'p',year+'년 · 등록 '+entered.length+'명 / '+sorted.length+'명 · 기초연차 합계 '+sum.toLocaleString('ko-KR',{maximumFractionDigits:2})+'일 · 미등록 '+(sorted.length-entered.length)+'명').className='annual-opening-summary';
+  add(p,'p',year>currentYear?'예정 회기입니다. '+year+'년 1월 1일부터 적용됩니다.':year+'년 회기 사용·잔여 일수입니다.').className='annual-opening-note';
+  add(p,'p','기초연차는 연도별로 별도 저장하며, 수정 사유를 기록합니다. 회기 참고일수는 예상치이며 확정 기초연차와 다를 수 있습니다. 2026년 기존 기록은 조회 전용입니다.');
+  const openRetirement=retirementSettlementPanel(p,orderEmployeesByDepartment(current,departmentName),today);
+  const editOpening=annualOpeningEditor(p,year);
+  const t=table(p,['No.','부서','사번','성명','입사일','회기 참고일수','기초 기준일','기초연차','사용연차','장부 잔여','기초연차 수정','퇴직정산']);t.classList.add('staff-order-table');
   for(const [index,e] of sorted.entries()){
     const row=t.insertRow();
-    [index+1,departmentName(e),e.employee_no,e.name,e.hire_date,fiscalReference(e.hire_date,Number(today.slice(0,4))).toLocaleString('ko-KR',{maximumFractionDigits:3}),e.as_of??'미등록',e.opening??'—',e.used??'—',e.balance??'—'].forEach(v=>add(row,'td',String(v)));
+    [index+1,departmentName(e),e.employee_no,e.name,e.hire_date,fiscalReference(e.hire_date,year).toLocaleString('ko-KR',{maximumFractionDigits:3}),e.as_of??'미등록',e.opening??'—',e.used??'—',e.balance??'—'].forEach(v=>add(row,'td',String(v)));
+    const editCell=row.insertCell();if(year>=2027)button(editCell,e.opening==null?'등록':'수정',()=>editOpening(e)).className='alt annual-opening-edit';else add(editCell,'span','조회 전용');
     button(row.insertCell(),'계산',()=>openRetirement(e.employee_no)).className='alt retirement-row-button';
   }
 }
-
