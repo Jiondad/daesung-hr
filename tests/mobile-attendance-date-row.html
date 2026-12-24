@@ -58,7 +58,7 @@ async function verifyFrame(){
  assert(dateInputs[0].value==='2026-12-24'&&dateInputs[1].value==='2026-12-24','date values changed');
  assert(!form.querySelector(':scope > button').disabled,'valid request unavailable');
  const reason=form.querySelector('textarea'),chips=[...form.querySelectorAll('.attendance-reason-chip')];
- assert(chips.length===2&&chips.map(b=>b.textContent).join(',')==='개인사유,병원진료','reason shortcuts absent or wrong');
+ assert(chips.length===4&&chips.map(b=>b.textContent).join(',')==='개인사유,병원진료,오전반차,오후반차','reason shortcuts absent or wrong');
  assert(reason.value==='테스트','existing draft reason overwritten');
  assert(chips.every(b=>b.type==='button'),'shortcut may submit form');
  const textRect=reason.getBoundingClientRect();
@@ -66,9 +66,13 @@ async function verifyFrame(){
  let edits=0;form.addEventListener('input',e=>{if(e.target===reason)edits++;});
  chips[0].click();assert(reason.value==='개인사유'&&chips[0].getAttribute('aria-pressed')==='true'&&edits===1,'personal reason autofill not working');
  chips[1].click();assert(reason.value==='병원진료'&&chips[1].getAttribute('aria-pressed')==='true'&&chips[0].getAttribute('aria-pressed')==='false'&&edits===2,'hospital reason autofill not working');
+ const originalType=form.querySelector('select').value;
+ chips[2].click();assert(reason.value==='오전반차'&&chips[2].getAttribute('aria-pressed')==='true'&&chips[1].getAttribute('aria-pressed')==='false'&&edits===3,'morning half-day shortcut failed');
+ chips[3].click();assert(reason.value==='오후반차'&&chips[3].getAttribute('aria-pressed')==='true'&&chips[2].getAttribute('aria-pressed')==='false'&&edits===4,'afternoon half-day shortcut failed');
+ assert(form.querySelector('select').value===originalType,'reason shortcut changed attendance type');
  assert(submitted.length===0,'shortcut triggered application submission');
  reason.value='병원진료 후 복귀';reason.dispatchEvent(new Event('input',{bubbles:true}));
- assert(chips.every(b=>b.getAttribute('aria-pressed')==='false')&&edits===3,'manual editing blocked');
+ assert(chips.every(b=>b.getAttribute('aria-pressed')==='false')&&edits===5,'manual editing blocked');
  await form.onsubmit({preventDefault(){}});
  assert(submitted.length===1&&submitted[0].p_description==='병원진료 후 복귀','submitted reason incorrect');
  chips[0].click();await form.onsubmit({preventDefault(){}});

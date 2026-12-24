@@ -38,7 +38,7 @@ async function attendanceApply({draft=null}={}){
   const presets=add(reasonHead,'div');presets.className='attendance-reason-presets';
   presets.setAttribute('role','group');presets.setAttribute('aria-label','자주 사용하는 사유');
   const reason=add(reasonHost,'textarea');reason.id='attendance-reason-input';reason.rows=3;reason.required=true;reason.maxLength=500;
-  const presetButtons=['개인사유','병원진료'].map(value=>{
+  const presetButtons=['개인사유','병원진료','오전반차','오후반차'].map(value=>{
     const chip=add(presets,'button',value);chip.type='button';chip.className='attendance-reason-chip';
     chip.setAttribute('aria-pressed','false');
     chip.onclick=()=>{
