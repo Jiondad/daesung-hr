@@ -196,9 +196,16 @@ html.portal-restoring #accountButton{pointer-events:none;opacity:.65}
  #menu .reference-menu-badge{margin-left:0}
 }
 
-/* Company identity: preserve the dark header; give only the supplied logo a white backing. */
-header .portal-brand>.brand-logo{display:block;flex:0 0 auto;width:51px;height:26px;padding:3px 4px;object-fit:contain;background:#fff;border-radius:3px}
+/* Larger company logo: a white plaque sized to the existing 52px header. */
+header .portal-brand>.brand-logo{display:block;flex:0 0 auto;width:102px;height:46px;padding:3px 7px;object-fit:contain;background:#fff;border-radius:3px}
 header .portal-brand>strong,header .portal-brand>.brand-title{white-space:nowrap}
 @media(max-width:480px){
   header .portal-brand{margin-inline:12px;gap:8px}
+  header .portal-brand>.brand-logo{width:92px;height:42px;padding:3px 6px}
+}
+@media(max-width:360px){
+  header .portal-brand{margin-inline:10px;gap:6px}
+  header .portal-brand>.brand-logo{width:84px;height:38px;padding:3px 5px}
+  header .portal-brand>strong{font-size:15px}
+  header .portal-brand>.brand-title{font-size:13px}
 }

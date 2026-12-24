@@ -43,7 +43,10 @@ function approvalRouteEditor(back,opts,{fromHistory=false}={}){if(!fromHistory)p
   const brand=document.querySelector('header .portal-brand'),logoRect=logo.getBoundingClientRect(),title=document.querySelector('.brand-title');
   assert(logo.naturalWidth===590&&logo.naturalHeight===275,'Supplied company logo loaded');
   assert(getComputedStyle(logo).backgroundColor==='rgb(255, 255, 255)'&&getComputedStyle(logo).objectFit==='contain','White logo backing and original aspect ratio');
-  assert(logoRect.height===26&&logoRect.width===51&&Math.abs(logoRect.height-parseFloat(getComputedStyle(brand.querySelector('strong')).fontSize))<=12,'Compact logo aligned with header text');
+  const [expectedLogoWidth,expectedLogoHeight]=innerWidth<=360?[84,38]:innerWidth<=480?[92,42]:[102,46];
+  assert(logoRect.width===expectedLogoWidth&&logoRect.height===expectedLogoHeight,'Enlarged responsive logo size');
+  assert(brand.getBoundingClientRect().height===52,'Existing header height preserved');
+  assert(logoRect.height-parseFloat(getComputedStyle(logo).paddingTop)-parseFloat(getComputedStyle(logo).paddingBottom)>=32,'Logo image is visibly taller than the previous version');
   assert(getComputedStyle(brand.parentElement).backgroundColor==='rgb(19, 47, 57)','Dark header preserved');
   assert(title.getBoundingClientRect().right<=$('accountButton').getBoundingClientRect().left&&$('accountButton').getBoundingClientRect().right<=innerWidth,'Logo, title, and account control fit');
   assert(Math.abs(logoRect.top+logoRect.height/2-(brand.getBoundingClientRect().top+brand.getBoundingClientRect().height/2))<1,'Logo vertically centered');
