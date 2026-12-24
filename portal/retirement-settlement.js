@@ -89,7 +89,7 @@ function retirementSettlementPanel(host,employees,today){
   const employee=field('대상 임직원','select');employee.required=true;
   for(const e of employees){const o=add(employee,'option',e.employee_no+' · '+e.name);o.value=e.employee_no;}
   const hire=field('입사일','date');hire.readOnly=true;
-  const last=field('마지막 재직일(퇴직 직전 재직일)','date');last.required=true;last.max='2100-12-31';
+  const last=field('퇴사일(마지막 재직일)','date');last.required=true;last.max='2100-12-31';
   const current=field('현재 장부 잔여연차(일)','text');current.readOnly=true;
   const registered=add(form,'p');registered.className='retirement-note';registered.hidden=true;
   const ref=add(form,'div');ref.className='retirement-reference';
@@ -148,9 +148,9 @@ function retirementSettlementPanel(host,employees,today){
     if(!selected){submit.disabled=true;return;}
     submit.disabled=false;employee.value=selected.employee_no;
     hire.value=selected.hire_date||'';current.value=selected.balance==null?'미등록':retirementFormat(Number(selected.balance));
-    last.min=hire.value||'1900-01-01';last.value=selected.last_work_date||today;last.readOnly=!!selected.termination_date;
+    last.min=hire.value||'1900-01-01';last.value=selected.termination_date||selected.last_work_date||today;last.readOnly=!!selected.termination_date;
     registered.hidden=!selected.termination_date;
-    registered.textContent=selected.termination_date?'등록 퇴사일 '+selected.termination_date+' · 마지막 재직일 '+last.value+' · 장부 기준일 '+(selected.balance_as_of||'미확인'):'';
+    registered.textContent=selected.termination_date?'등록 퇴사일(마지막 재직일) '+selected.termination_date+' · 장부 기준일 '+(selected.balance_as_of||'미확인'):'';
     current.parentElement.firstChild.textContent=selected.termination_date?'퇴직 기준 장부 잔여연차(일)':'현재 장부 잔여연차(일)';
     refreshReference();
   }

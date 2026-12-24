@@ -19,10 +19,11 @@ VALUES
  ('00000000-0000-4000-a000-000000000001','000001','Synthetic admin','2020-01-01',NULL,'00000000-0000-4000-a000-000000000011','admin',true),
  ('00000000-0000-4000-a000-000000000002','000002','Synthetic employee','2020-01-01',NULL,'00000000-0000-4000-a000-000000000012','employee',true),
  ('00000000-0000-4000-a000-000000000003','000003','Synthetic admin B','2020-01-01',NULL,'00000000-0000-4000-a000-000000000013','admin',true),
- ('00000000-0000-4000-a000-000000000004','000004','Synthetic prior retirement','2020-01-01','2026-02-01',NULL,'employee',true);
+ ('00000000-0000-4000-a000-000000000004','000004','Synthetic prior retirement','2020-01-01','2026-02-01',NULL,'employee',true),
+ ('00000000-0000-4000-a000-000000000005','000005','Synthetic same-day employment','2026-03-01',NULL,NULL,'employee',true);
 INSERT INTO public.user_roles SELECT auth_user_id,true,intended_role FROM public.employees WHERE auth_user_id IS NOT NULL;
 INSERT INTO public.leave_opening_balances VALUES ('00000000-0000-4000-a000-000000000002','2026-01-01',20,NULL);
-INSERT INTO public.leave_events VALUES ('00000000-0000-4000-a000-000000000002','2026-02-01',-3,'use'),('00000000-0000-4000-a000-000000000002','2026-04-01',-2,'use');
+INSERT INTO public.leave_events VALUES ('00000000-0000-4000-a000-000000000002','2026-02-01',-3,'use'),('00000000-0000-4000-a000-000000000002','2026-03-01',-1,'use'),('00000000-0000-4000-a000-000000000002','2026-04-01',-2,'use');
 CREATE FUNCTION public.hr_annual_leave_ledger(p_year integer)
 RETURNS TABLE(employee_no text,name text,hire_date date,as_of date,opening numeric,used numeric,balance numeric) LANGUAGE sql AS $$ SELECT NULL::text,NULL::text,NULL::date,NULL::date,NULL::numeric,NULL::numeric,NULL::numeric WHERE false $$;
 REVOKE ALL ON FUNCTION public.hr_annual_leave_ledger(integer) FROM PUBLIC;

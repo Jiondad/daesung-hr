@@ -7,6 +7,7 @@ on:
       - 'portal/retirement-settlement.js'
       - 'portal/portal.js'
       - 'supabase/migrations/20261224034405_hr_retirement_registration.sql'
+      - 'supabase/migrations/20261224035234_hr_retirement_inclusive_date.sql'
       - 'tests/retirement-registration*'
       - '.github/workflows/verify-retirement-registration.yml'
   workflow_dispatch:
@@ -40,6 +41,6 @@ jobs:
           PGPASSWORD: synthetic_only
         run: |
           set -eu
-          for sql in tests/retirement-registration-fixture.sql supabase/migrations/20261224034405_hr_retirement_registration.sql tests/retirement-registration-assert.sql; do
+          for sql in tests/retirement-registration-fixture.sql supabase/migrations/20261224034405_hr_retirement_registration.sql supabase/migrations/20261224035234_hr_retirement_inclusive_date.sql tests/retirement-registration-assert.sql; do
             psql -h 127.0.0.1 -U postgres -d synthetic -v ON_ERROR_STOP=1 -f "$sql"
           done

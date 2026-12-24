@@ -136,7 +136,7 @@ function editEmployee(employee,deps,ranks){
       const values={};
       for(const key of Object.keys(fields)){let value=f.elements[key].value.trim()||null;if(key==='position_rank'&&value!==null)value=Number(value);if(key==='leave_management_applies'){if(value!=='true'&&value!=='false')throw Error('연차관리적용 여부를 선택하세요.');value=value==='true';}values[key]=value;}
       if(!/^\d{6}$/.test(values.employee_no||'')||!values.name||!values.hire_date)throw Error('사번 6자리, 성명, 입사일을 입력하세요.');
-      if(employee?.termination_date&&values.hire_date>=employee.termination_date)throw Error('입사일은 퇴사일보다 빨라야 합니다.');
+      if(employee?.termination_date&&values.hire_date>employee.termination_date)throw Error('입사일은 퇴사일보다 늦을 수 없습니다.');
       if(isNew){
         if(!values.original_hire_date)values.original_hire_date=values.hire_date;
         const duplicates=await list('employees','select=id&employee_no=eq.'+values.employee_no);
