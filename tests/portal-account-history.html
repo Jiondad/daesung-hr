@@ -8,7 +8,7 @@ const syntheticUser={id:'SYNTHETIC_USER'};
 let signOutCalls=0,pushStopCalls=0,lastOptions=null;
 const response=data=>new Response(JSON.stringify(data),{status:200});
 window.fetch=async(url,options)=>{
-  if(url.includes('/auth/v1/token?'))return response({user:syntheticUser,access_token:'synthetic-token',expires_in:600});
+  if(url.includes('/auth/v1/token?'))return response({user:syntheticUser,access_token:'synthetic-token',refresh_token:'synthetic-refresh-token',expires_in:600});
   if(url.includes('/auth/v1/user'))return response(syntheticUser);
   if(url.includes('/user_roles?'))return response([{role:'employee'}]);
   if(url.includes('/employees?'))return response([{id:'SYNTHETIC_EMPLOYEE',employee_no:'000000',name:'테스트',termination_date:null}]);
