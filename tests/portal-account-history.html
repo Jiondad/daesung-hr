@@ -45,7 +45,7 @@ function approvalRouteEditor(back,opts,{fromHistory=false}={}){if(!fromHistory)p
   const assertSidebar=()=>{
     const admin=['admin','super_admin'].includes(portalSession.role);
     const buttons=[...$('menu').querySelectorAll('button[data-page]')];
-    const expected=['home','apply','inbox','leave','plan','attendance','pay','cert','news','settings',...(admin?['staff','ledger','pay-rates']:[])];
+    const expected=['home','apply','inbox','leave','plan','attendance','pay','cert','news','settings',...(admin?['staff','ledger','retirement','pay-rates']:[])];
     assert(buttons.map(b=>b.dataset.page).join(',')===expected.join(','),'Menu order or administrator visibility');
     assert(buttons.every(b=>b.textContent!=='로그아웃'&&b.querySelector('.portal-menu-icon[aria-hidden="true"] path')?.getAttribute('d')&&b.querySelector('.portal-menu-label')?.textContent),'Each menu has label and decorative icon');
     assert($('menu').querySelectorAll('.portal-menu-group').length===(admin?5:4),'Functional groups');
@@ -63,6 +63,7 @@ function approvalRouteEditor(back,opts,{fromHistory=false}={}){if(!fromHistory)p
   for(const role of ['admin','super_admin']){
     portalSession.role=role;mountPortalMenu();assertSidebar();
     assert($('menu').querySelector('[data-page="ledger"]'),'Admin navigation missing');
+    assert($('menu').querySelector('[data-page="retirement"] .portal-menu-label')?.textContent==='연차퇴직정산','Retirement navigation missing');
   }
   portalSession.role=originalRole;mountPortalMenu();
   $('accountButton').click();assert(!$('accountMenu').hidden&&signOutCalls===0,'Account menu opened without logout');

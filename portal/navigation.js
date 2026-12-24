@@ -7,7 +7,7 @@ const portalMenuGroups=[
  {label:'급여 및 정보',items:[['pay','급여명세서',payroll],['cert','제증명서',certificateApply],['news','인사공지',notices],['settings','개인설정',personalSettings]]}
 ];
 const commonPortalMenus=portalMenuGroups.flatMap(group=>group.items);
-const adminPortalMenus=[['staff','임직원마스터',master],['ledger','연차관리대장',ledger],['pay-rates','급여산출기준',payRateSettings]];
+const adminPortalMenus=[['staff','임직원마스터',master],['ledger','연차관리대장',ledger],['retirement','연차퇴직정산',retirementSettlements],['pay-rates','급여산출기준',payRateSettings]];
 const portalIsAdmin=()=>['admin','super_admin'].includes(portalSession?.role);
 function portalMenus(){return [...commonPortalMenus,...(portalIsAdmin()?adminPortalMenus:[])];}
 // Lightweight, decorative outline pictograms. Labels remain accessible text.
@@ -24,6 +24,7 @@ const portalMenuPaths={
  settings:'M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM10 3h4l.6 3 2 .9 2.6-1.4 2 3.4-2 2 .1 2.3 2 2-2 3.4-2.6-1.4-2 .9-.7 3h-4l-.7-3-2-.9-2.6 1.4-2-3.4 2-2-.1-2.3-2-2 2-3.4 2.6 1.4 2-.9z',
  staff:'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 21v-2a6.5 6.5 0 0 1 13 0v2M16 4a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 5v2',
  ledger:'M3.5 4.5H10a3 3 0 0 1 2 1 3 3 0 0 1 2-1h6.5v15H14a3 3 0 0 0-2 1 3 3 0 0 0-2-1H3.5zM12 5.5v15M6.5 9h3M14.5 9h3M6.5 13h3M14.5 13h3',
+ retirement:'M5 3h10l4 4v14H5zM15 3v5h4M8 12h8M8 15h8M8 18h4',
  'pay-rates':'M5 3h14v18H5zM8 6h8v4H8zM8 14h1M12 14h1M16 14h.1M8 17.5h1M12 17.5h1M16 17.5h.1'
 };
 function portalMenuIcon(id){

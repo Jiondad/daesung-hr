@@ -9,7 +9,8 @@
  const testToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
  const rows=[{employee_no:'990101',name:'테스트 직원',hire_date:'2023-07-01',as_of:'2023-07-01',opening:5,used:2,balance:3},{employee_no:'990102',name:'미등록 직원',hire_date:'2024-01-01',as_of:null,opening:null,used:null,balance:null}];
  const retired={employee_no:'990103',name:'퇴사 테스트',hire_date:'2022-01-01',termination_date:'2026-03-01',last_work_date:'2026-03-01',balance_as_of:'2026-03-01',as_of:'2026-01-01',opening:15,used:5,balance:10};
- request=async(path)=>path.includes('hr_retirement_settlement_summary')?[...rows,retired]:path.includes('hr_annual_leave_ledger')?[...rows,retired]:path.includes('/employees?')?[...rows,retired].map(e=>({employee_no:e.employee_no,department_id:null,termination_date:e.termination_date})):[];
+ const requested=[];
+ request=async(path)=>{requested.push(path);return path.includes('hr_retirement_settlement_summary')?[...rows,retired]:path.includes('hr_annual_leave_ledger')?[...rows,retired]:path.includes('/employees?')?[...rows,retired].map(e=>({employee_no:e.employee_no,department_id:null,termination_date:e.termination_date})):[];};
  window.employeeDepartments=async()=>[];
  window.employeeDepartmentLookup=()=>()=> '테스트팀';
  window.orderEmployeesByDepartment=employees=>employees;
@@ -26,7 +27,12 @@
  assert(document.querySelector('.annual-opening-editor input[type=number]').value==='5','opening loaded');
  document.querySelector('.annual-opening-heading button').click();
 
- assert(document.querySelectorAll('.retirement-row-button').length===2,'ledger integration');
+ assert(!document.querySelector('.retirement-row-button,.retirement-panel,.staffTools'),'Ledger must not contain settlement controls');
+ assert(!requested.some(p=>p.includes('hr_retirement_settlement_summary')),'Ledger must not request retirement data');
+ await retirementSettlements();
+ assert(document.querySelector('#workspace h1').textContent==='연차퇴직정산','Dedicated settlement page');
+ assert(document.querySelectorAll('.retirement-row-button').length===2,'Active settlement rows');
+ assert(!document.querySelector('.staff-compact-table').textContent.includes(retired.name),'Retiree excluded from active scope');
  document.querySelector('.retirement-row-button').click();
  await Promise.resolve();
  assert(!document.querySelector('.retirement-panel').hidden,'panel open');
@@ -59,8 +65,12 @@
  assert(field('현재 장부 잔여연차(일)').value==='미등록','missing baseline');
  submit();assert(output().hidden,'missing baseline cannot calculate');
  document.querySelector('.retirement-panel-heading button').click();
- const retiredButton=Array.from(document.querySelectorAll('.staffTools button')).find(b=>b.textContent==='퇴직정산');assert(retiredButton,'retired settlement control');
- retiredButton.click();await Promise.resolve();
+ const retiredScope=Array.from(document.querySelectorAll('.retirement-page-tools button')).find(b=>b.textContent.startsWith('퇴직자 정산 조회'));assert(retiredScope,'Retired scope control');
+ retiredScope.click();await Promise.resolve();
+ assert(retiredScope.getAttribute('aria-pressed')==='true','Retired scope selected');
+ assert(document.querySelectorAll('.retirement-row-button').length===1&&document.querySelector('.staff-compact-table').textContent.includes(retired.name),'Registered retiree list');
+ assert(!document.querySelector('.staff-compact-table').textContent.includes(rows[0].name),'Active staff excluded from retiree scope');
+ document.querySelector('.retirement-row-button').click();await Promise.resolve();
  assert(field('퇴사일(마지막 재직일)').value==='2026-03-01','registered last work day');
  assert(field('퇴사일(마지막 재직일)').readOnly,'registered date locked');
  assert(field('정산 기준일 잔여연차(일)').value==='10','cutoff balance');
@@ -78,7 +88,8 @@
  assert(registeredArgs?.p_date==='2026-03-01'&&registeredArgs?.p_expected_date===null,'registration date payload');
  assert(masterArgs?.retirementEmployeeNo==='990101'&&window.staffView==='retired','registration opens settlement and retired scope');
  isAdmin=false;
- await ledger().then(()=>{throw Error('nonadmin access');},()=>{});
+ await ledger().then(()=>{throw Error('nonadmin ledger access');},()=>{});
+ await retirementSettlements().then(()=>{throw Error('nonadmin retirement access');},()=>{});
  document.body.dataset.retirementTest='PASS';
 })().catch(e=>{document.body.dataset.retirementTest='FAIL';document.body.dataset.testError=e.message;console.error(e)});
 </script></body></html>

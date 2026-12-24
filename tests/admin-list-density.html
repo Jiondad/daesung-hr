@@ -31,7 +31,7 @@ request=async path=>{
  throw Error('Unexpected request '+path);
 };
 const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
-function measure(){
+function measure(expectButtons=true){
  const table=document.querySelector('.staff-compact-table');
  const rows=[...table.rows].map(row=>row.getBoundingClientRect().height);
  const buttonHeights=[...table.querySelectorAll('button')].map(b=>b.getBoundingClientRect().height);
@@ -39,7 +39,7 @@ function measure(){
  assert(rows.length>1,'Missing staff rows');
  assert(table.querySelector('td')&&getComputedStyle(table.querySelector('td')).whiteSpace==='nowrap','Cells may wrap');
  assert(rows.every(h=>Math.abs(h-31)<=1), 'Rows not slim: '+rows);
- assert(buttonHeights.length&&buttonHeights.every(h=>Math.abs(h-24)<1),'Buttons not slim: '+buttonHeights);
+ assert((expectButtons?buttonHeights.length>0:buttonHeights.length===0)&&buttonHeights.every(h=>Math.abs(h-24)<1),'Buttons not slim: '+buttonHeights);
  assert(selectHeights.every(h=>Math.abs(h-24)<1),'Selects not slim');
  return {height:rows[1],rows:rows.length};
 }
@@ -54,7 +54,9 @@ async function verify(){
  await ledger(2027);const annual=measure();
  assert(Math.abs(staff.height-annual.height)<1,'Staff and annual row height mismatch');
  assert(document.querySelectorAll('.annual-opening-edit').length===3,'Annual editing actions missing');
- await ledger(2026);measure();assert(!document.querySelector('.annual-opening-edit'),'Read-only ledger changed');
+ await ledger(2026);measure(false);assert(!document.querySelector('.annual-opening-edit'),'Read-only ledger changed');
+ await retirementSettlements();measure();
+ document.querySelectorAll('.retirement-page-tools button')[1].click();await Promise.resolve();measure();
 }
 (async()=>{
  try{
