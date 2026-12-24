@@ -23,6 +23,7 @@ async function attendanceApply({draft=null}={}){
   const p=panel('근태신청');p.classList.add('documents-module');
   const form=add(p,'form');form.className='fields attendance-form';
   const attendance=formField(form,'근태 종류','select');
+  attendance.parentElement.classList.add('attendance-kind-field');
   attendanceKinds.forEach(({code,kind,label})=>option(attendance,kind,code+' '+label));
   const from=formField(form,'시작일(From)','input'),to=formField(form,'종료일(To)','input');
   for(const field of [from,to]){field.type='date';field.required=true;}

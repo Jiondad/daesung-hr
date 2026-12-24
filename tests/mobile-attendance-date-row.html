@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../portal/push.css">
+<link rel="stylesheet" href="../portal/account-menu.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="../portal/portal.css">
+<link rel="stylesheet" href="../portal/home-mobile.css">
+<link rel="stylesheet" href="../portal/pay.css">
+<link rel="stylesheet" href="../portal/attendance-review.css">
+<link rel="stylesheet" href="../portal/notices.css">
+<link rel="stylesheet" href="../portal/reference.css">
+<link rel="stylesheet" href="../portal/document-list.css">
+<link rel="stylesheet" href="../portal/retirement-settlement.css">
+<link rel="stylesheet" href="../portal/annual-opening.css">
+</head><body><header><div class="brand">대성스틸 · 테스트</div></header>
+<div class="layout"><aside><nav><button>근태신청</button></nav></aside><main><p id="message"></p><div id="workspace"></div></main></div>
+<script>
+const workspace=document.getElementById('workspace');
+const portalSession={name:'테스트'};
+function get(id){return document.getElementById(id)}
+function add(parent,tag,value){const el=document.createElement(tag);el.textContent=value||'';parent.append(el);return el;}
+function panel(title){workspace.replaceChildren();const p=add(workspace,'section');p.className='module';add(p,'h1',title);return p;}
+function button(parent,label,action){const b=add(parent,'button',label);b.type='button';b.onclick=action;return b;}
+async function request(path,opts){
+ const key=path.split('/').at(-1),p=JSON.parse(opts.body);
+ if(key==='hr_my_route_members') return {approvers:['1'],references:[]};
+ if(key==='hr_my_approval_route')return ['1'];
+ if(key==='hr_organization')return {employees:[{id:'1',name:'테스트 결재자'}]};
+ if(key==='hr_workdays')return calendarDates(p.p_from,p.p_to).map(work_date=>({work_date,is_workday:true,label:'정상근무일'}));
+ if(key==='hr_my_leave_application_capacity')return [{capacity_state:'ready',available_days:10,confirmed_balance:10,pending_days:0}];
+ if(key==='hr_portal_documents')return [];
+ throw Error(key);
+}
+</script>
+<script src="../js/modules/date-range.js"></script><script src="../portal/attendance-codes.js"></script><script src="../portal/documents.js"></script>
+<script>
+const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+const sameRow=(a,b)=>Math.abs(a.top-b.top)<1;
+async function verifyFrame(){
+ const mobile=matchMedia('(max-width:720px)').matches;
+ await attendanceApply({draft:{kind:'연차휴가',from:'2026-12-24',to:'2026-12-24',reason:'테스트'}});
+ const form=document.querySelector('.attendance-form');
+ const [kind,from,to]=[...form.querySelectorAll(':scope > label')].slice(0,3).map(e=>e.getBoundingClientRect());
+ assert(sameRow(from,to),'dates not aligned');
+ assert(from.right<=to.left,'dates overlap');
+ if(mobile){
+   assert(kind.top<from.top,'kind must have its own row');
+   assert(Math.abs(from.width-to.width)<1,'unequal date widths');
+   const box=form.getBoundingClientRect();
+   for(const el of form.querySelectorAll('input[type=date]')){
+     const r=el.getBoundingClientRect();assert(r.left>=box.left-1&&r.right<=box.right+1,'date overflows form');
+   }
+ }else{assert(sameRow(kind,from),'desktop layout changed');}
+ const dateInputs=form.querySelectorAll('input[type=date]');
+ assert(dateInputs[0].value==='2026-12-24'&&dateInputs[1].value==='2026-12-24','date values changed');
+ assert(!form.querySelector(':scope > button').disabled,'valid request unavailable');
+ await certificateApply();
+ const [certKind,certDate]=[...document.querySelector('.attendance-form').querySelectorAll(':scope > label')].map(e=>e.getBoundingClientRect());
+ assert(sameRow(certKind,certDate),'certificate layout changed');
+}
+(async()=>{
+ try{
+   if(location.search==='?frame'){
+     await verifyFrame();
+     document.body.dataset.result='PASS';
+     return;
+   }
+   document.body.replaceChildren();
+   for(const width of [320,360,390,430,720,721,1280]){
+     const frame=document.createElement('iframe');
+     frame.style.cssText='display:block;border:0;width:'+width+'px;height:900px';
+     const loaded=new Promise(resolve=>frame.onload=resolve);
+     frame.src=location.pathname+'?frame';document.body.append(frame);await loaded;
+     // The child verifies asynchronous mock data without real ERP or Supabase calls.
+     for(let i=0;i<80&&!frame.contentDocument.body.dataset.result;i++)await new Promise(r=>setTimeout(r,25));
+     const body=frame.contentDocument.body;
+     assert(body.dataset.result==='PASS',width+'px: '+(body.dataset.error||'no result'));
+     frame.remove();
+   }
+   document.body.dataset.mobileDateRow='PASS';
+ }catch(e){document.body.dataset.result='FAIL';document.body.dataset.error=e.message;}
+})();
+</script></body></html>
