@@ -16,16 +16,8 @@ async function approvalRouteEditor(back='settings',returnOptions={},{fromHistory
   add(teamPicker,'h3','팀 전체 참조');
   const teamButtons=add(teamPicker,'div');teamButtons.className='reference-team-buttons';teamButtons.setAttribute('role','group');teamButtons.setAttribute('aria-label','팀 전체 참조');
   add(teamPicker,'small','본인·결재자·미활성 계정 제외').className='reference-team-help';
-  const teamNames=['관리팀','영업팀','생산팀'];
-  const teamIds=new Map(teamNames.map(name=>{
-    const ids=new Set(departments.filter(d=>String(d.name).replace(/\s+/g,'')===name).map(d=>d.id));
-    // Include subordinate departments; use a set to avoid duplicates or cycles.
-    let changed=true;
-    while(changed){changed=false;for(const d of departments)if(ids.has(d.parent_id)&&!ids.has(d.id)){ids.add(d.id);changed=true;}}
-    return [name,ids];
-  }));
+  const teamCandidates=()=>referenceTeamCandidates({departments,employees},selected,portalSession.id);
   const referenceLimit=59; // Existing hr_save_route_members API limit.
-  const eligibleReference=e=>e.id!==portalSession.id&&e.can_approve&&!selected.includes(e.id);
   const branches=add(tree,'div');
   const right=add(layout,'div');right.className='route-order';
   add(right,'h2','결재 순서');add(right,'p','기안자 · '+portalSession.name);
@@ -46,18 +38,31 @@ async function approvalRouteEditor(back='settings',returnOptions={},{fromHistory
     refHeading.textContent='참조자'+(references.length?' ('+references.length+'명)':'');
     refOrder.replaceChildren();
     if(!references.length)add(refOrder,'p','지정된 참조자 없음');
-    references.forEach((id,index)=>{
-      const row=add(refOrder,'div');row.className='routeRow reference-row';
+    const removeReferences=ids=>{
+      const remove=new Set(ids);
+      for(let i=references.length-1;i>=0;i--)if(remove.has(references[i]))references.splice(i,1);
+      renderOrder();renderTree();
+    };
+    const personRow=(host,id)=>{
+      const row=add(host,'div');row.className='routeRow reference-row';
       add(row,'span',byId.get(id)?.name||'미등록');
-      button(row,'삭제',()=>{references.splice(index,1);renderOrder();renderTree();}).className='alt';
-    });
+      button(row,'삭제',()=>removeReferences([id])).className='alt';
+    };
+    const names=new Map(employees.map(e=>[e.id,e.name]));
+    for(const group of referenceDisplayGroups(references,teamCandidates())){
+      if(!group.team){personRow(refOrder,group.ids[0]);continue;}
+      const row=add(refOrder,'div');row.className='reference-group-row';row.dataset.referenceGroup=group.team;
+      const details=add(row,'details');details.className='reference-group-details';
+      add(details,'summary',referenceGroupLabel(group,names));
+      const people=add(details,'div');people.className='reference-group-members';
+      for(const id of group.ids)personRow(people,id);
+      const remove=button(row,'삭제',()=>removeReferences(group.ids));remove.className='alt';remove.setAttribute('aria-label',group.team+' 전체 참조 삭제');
+    }
   }
   function renderTeamPicker(){
     teamButtons.replaceChildren();
-    for(const name of teamNames){
-      const ids=teamIds.get(name);
-      // Search filters the visible tree only, never the team-wide selection.
-      const eligible=employees.filter(e=>ids.has(e.department_id)&&eligibleReference(e)).map(e=>e.id);
+    // Search filters the visible tree only, never the team-wide selection.
+    for(const {name,ids:eligible} of teamCandidates()){
       const chosen=eligible.filter(id=>references.includes(id)).length;
       const all=eligible.length>0&&chosen===eligible.length;
       const label=name+' '+(chosen?chosen+'/'+eligible.length:eligible.length)+'명';

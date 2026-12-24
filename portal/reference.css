@@ -25,3 +25,10 @@
 .reference-team-buttons .reference-team-chip:disabled{opacity:.5}
 .reference-team-help{display:block;color:var(--muted);font-size:11px;margin-top:5px;line-height:1.4}
 @media(max-width:600px){.reference-team-buttons .reference-team-chip{min-height:32px;padding-inline:8px}}
+
+/* Collapse completely selected teams, while keeping their individual recipients editable. */
+.reference-group-row{display:flex;align-items:flex-start;gap:8px;border-bottom:1px solid #edf0ef;padding:5px 0;min-width:0}
+.reference-group-details{min-width:0;flex:1;margin:0}
+.reference-group-details summary{cursor:pointer;padding:4px 0;color:#285b51;font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.reference-group-members{padding-left:10px;margin-top:5px;border-left:1px solid #dce7e3}
+.reference-group-row>button{flex:none;font-size:12px;padding:5px 8px;min-height:29px;white-space:nowrap;margin:0}

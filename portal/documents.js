@@ -6,6 +6,30 @@ function formField(parent,label,type){
   return add(host,type);
 }
 function option(select,value,label=value){select.add(new Option(label,value));}
+// A full eligible team can be displayed as one name without changing stored recipient IDs.
+const referenceTeamNames=['관리팀','영업팀','생산팀'];
+function referenceTeamCandidates(org,approvers,ownerId){
+  const departments=Array.isArray(org?.departments)?org.departments:[],employees=Array.isArray(org?.employees)?org.employees:[];
+  const excluded=new Set([ownerId,...approvers]);
+  return referenceTeamNames.map(name=>{
+    const ids=new Set(departments.filter(d=>String(d.name).replace(/\s+/g,'')===name).map(d=>d.id));
+    let changed=true;
+    while(changed){changed=false;for(const d of departments)if(ids.has(d.parent_id)&&!ids.has(d.id)){ids.add(d.id);changed=true;}}
+    const people=[...new Set(employees.filter(e=>ids.has(e.department_id)&&e.can_approve&&!excluded.has(e.id)).map(e=>e.id))];
+    return {name,ids:people};
+  });
+}
+function referenceDisplayGroups(references,teams){
+  const present=new Set(references),covered=new Set(),groups=[];
+  for(const team of teams){
+    if(team.ids.length&&team.ids.every(id=>present.has(id)&&!covered.has(id))){
+      groups.push({team:team.name,ids:team.ids});team.ids.forEach(id=>covered.add(id));
+    }
+  }
+  for(const id of references)if(!covered.has(id)){groups.push({team:null,ids:[id]});covered.add(id);}
+  return groups;
+}
+function referenceGroupLabel(group,names){return group.team?group.team+' ('+group.ids.length+'명)':names.get(group.ids[0])||'미등록';}
 async function routeDescription(parent,includeReferences=false){
   const [members,org]=await Promise.all([rpc(includeReferences?'hr_my_route_members':'hr_my_approval_route'),rpc('hr_organization')]);
   const route=includeReferences?members?.approvers:members;
@@ -15,7 +39,8 @@ async function routeDescription(parent,includeReferences=false){
   line.className='approval-line';
   if(includeReferences){
     const refs=members.references;if(!Array.isArray(refs))throw Error('참조자 정보를 조회할 수 없습니다.');
-    const line=add(parent,'p','참조자 · '+(refs.length?refs.map(id=>names.get(id)||'미등록').join(', '):'없음'));line.className='reference-preview';
+    const groups=referenceDisplayGroups(refs,referenceTeamCandidates(org,route,portalSession.id));
+    const line=add(parent,'p','참조자 · '+(groups.length?groups.map(group=>referenceGroupLabel(group,names)).join(', '):'없음'));line.className='reference-preview';
   }
   return route;
 }
