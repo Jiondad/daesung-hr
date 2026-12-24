@@ -42,7 +42,21 @@ function approvalRouteEditor(back,opts,{fromHistory=false}={}){if(!fromHistory)p
   $('accountButton').click();assert($('accountMenu').hidden,'Signed-out button opens login only');
   await signIn('000000','synthetic123');
   assert(heading()==='마이홈','Signed in home');
-  const assertSidebar=()=>assert([...$('menu').querySelectorAll('button')].every(b=>b.textContent!=='로그아웃'&&b.hasAttribute('data-page')),'Sidebar logout must be absent');
+  const assertSidebar=()=>{
+    const admin=['admin','super_admin'].includes(portalSession.role);
+    const buttons=[...$('menu').querySelectorAll('button[data-page]')];
+    const expected=['home','apply','inbox','leave','plan','attendance','pay','cert','news','settings',...(admin?['staff','ledger','pay-rates']:[])];
+    assert(buttons.map(b=>b.dataset.page).join(',')===expected.join(','),'Menu order or administrator visibility');
+    assert(buttons.every(b=>b.textContent!=='로그아웃'&&b.querySelector('.portal-menu-icon[aria-hidden="true"] path')?.getAttribute('d')&&b.querySelector('.portal-menu-label')?.textContent),'Each menu has label and decorative icon');
+    assert($('menu').querySelectorAll('.portal-menu-group').length===(admin?5:4),'Functional groups');
+    assert(Boolean($('menu').querySelector('.portal-menu-admin'))===admin,'Admin section only for administrators');
+    assert(document.documentElement.scrollWidth<=innerWidth+2,'Menu does not cause page-wide horizontal overflow');
+    if(innerWidth<=800){
+      assert(getComputedStyle($('menu')).overflowX==='auto'&&$('menu').scrollWidth>$('menu').clientWidth,'Mobile navigation scrolls horizontally');
+    }else{
+      assert(buttons.every(b=>b.getBoundingClientRect().right<=$('menu').getBoundingClientRect().right+1),'Desktop menu fits');
+    }
+  };
   assertSidebar();
   assert($('accountLogout').textContent==='로그아웃','Account menu logout must remain');
   const originalRole=portalSession.role;
@@ -57,7 +71,7 @@ function approvalRouteEditor(back,opts,{fromHistory=false}={}){if(!fromHistory)p
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));assert($('accountMenu').hidden,'Escape closes');
   $('accountButton').click();$('accountManage').click();await until(()=>heading()==='개인설정');
   await backTo('마이홈');
-  await portalNavigate('apply');assert(heading()==='근태신청','Application menu');
+  $('menu').querySelector('[data-page="apply"]').click();await until(()=>heading()==='근태신청');assert($('menu').querySelector('[data-page="apply"]').getAttribute('aria-current')==='page','Application menu icon button navigates');
   await approvalRouteEditor('apply',{draft:{reason:'SYNTHETIC_DRAFT'}});
   assert(!JSON.stringify(history.state).includes('SYNTHETIC_DRAFT'),'Do not persist draft in history');
   await backTo('근태신청');

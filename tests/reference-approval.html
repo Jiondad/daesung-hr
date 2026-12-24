@@ -1,5 +1,5 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reference approval regression</title><link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/reference.css"></head>
-<body><nav id="menu"><button data-page="inbox">전자결재함</button></nav><main><p id="message"></p><div id="workspace"></div></main>
+<body><nav id="menu"><button data-page="inbox"><svg class="portal-menu-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v16H4z"/></svg><span class="portal-menu-label">전자결재함</span></button></nav><main><p id="message"></p><div id="workspace"></div></main>
 <script src="../portal/portal.js"></script><script src="../portal/employee-order.js"></script><script src="../js/modules/date-range.js"></script><script src="../portal/attendance-codes.js"></script><script src="../portal/documents.js"></script><script src="../portal/settings.js"></script><script src="../portal/reference.js"></script>
 <script>
 let portalSession={id:'self',name:'신청자',employee_no:'000001'},members={approvers:['approver'],references:[]},saved=null,mode='owner';
@@ -44,7 +44,10 @@ async function test(){
  events.push({id:'13',event:'최종승인',step:2,actor_name:'최종 결재자',occurred_at:'2026-12-23T04:00:00Z',read_at:null});
  await approvalInbox({filter:'reference-unread'});
  assert(workspace.querySelector('.reference-document')?.textContent.includes('최종승인'),'new final unread');
+ const inboxIcon=document.querySelector('#menu .portal-menu-icon');
  await refreshReferenceBadge();assert(document.querySelector('.reference-menu-badge')?.textContent==='1','menu badge');
+ assert(document.querySelector('#menu .portal-menu-icon')===inboxIcon&&document.querySelector('#menu .portal-menu-label').textContent==='전자결재함','Reference badge preserves icon and label');
+ mode='owner';await refreshReferenceBadge();assert(!document.querySelector('.reference-menu-badge')&&document.querySelector('#menu .portal-menu-icon')===inboxIcon,'Removing reference badge preserves icon');
  assert(document.documentElement.scrollWidth<=innerWidth+2,'mobile overflow');
  document.body.dataset.referenceTest='PASS';
 }

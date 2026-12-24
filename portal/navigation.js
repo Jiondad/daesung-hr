@@ -1,18 +1,50 @@
 // Navigation shared by every authenticated role. Administrative entries are appended.
 let portalSession=null;
-const commonPortalMenus=[
- ['home','마이홈',portalHome],['leave','연차현황',personalLeave],['attendance','근태현황',monthlyAttendance],
- ['apply','근태신청',attendanceApply],['inbox','전자결재함',approvalInbox],['plan','연차사용계획',leavePlans],
- ['pay','급여명세서',payroll],['cert','제증명서',certificateApply],['news','인사공지',notices],
- ['settings','개인설정',personalSettings]
+const portalMenuGroups=[
+ {label:'마이홈',items:[['home','마이홈',portalHome]]},
+ {label:'신청 및 결재',items:[['apply','근태신청',attendanceApply],['inbox','전자결재함',approvalInbox]]},
+ {label:'연차 및 근태',items:[['leave','연차현황',personalLeave],['plan','연차사용계획',leavePlans],['attendance','근태현황',monthlyAttendance]]},
+ {label:'급여 및 정보',items:[['pay','급여명세서',payroll],['cert','제증명서',certificateApply],['news','인사공지',notices],['settings','개인설정',personalSettings]]}
 ];
+const commonPortalMenus=portalMenuGroups.flatMap(group=>group.items);
 const adminPortalMenus=[['staff','임직원마스터',master],['ledger','연차관리대장',ledger],['pay-rates','급여산출기준',payRateSettings]];
 const portalIsAdmin=()=>['admin','super_admin'].includes(portalSession?.role);
 function portalMenus(){return [...commonPortalMenus,...(portalIsAdmin()?adminPortalMenus:[])];}
+// Lightweight, decorative outline pictograms. Labels remain accessible text.
+const portalMenuPaths={
+ home:'M3 10.5 12 3l9 7.5M5 9v11h14V9M9 20v-6h6v6',
+ apply:'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M12 12v7M8.5 15.5h7',
+ inbox:'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 14l3 3 5-6',
+ leave:'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M8 14h2M14 14h2M8 17h2M14 17h2',
+ plan:'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M8 14h8M8 17h5',
+ attendance:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2',
+ pay:'M4 6h16v14H4zM4 6l12-3v3M20 11h-6v4h6M16 13h.1',
+ cert:'M5 3h9l5 5v13H5zM14 3v5h5M8 12h8M8 15h8M8 18h5',
+ news:'M4 10v5h5l9 4V6l-9 4H4zM9 15l2 5H7l-2-5M21 10v5',
+ settings:'M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM10 3h4l.6 3 2 .9 2.6-1.4 2 3.4-2 2 .1 2.3 2 2-2 3.4-2.6-1.4-2 .9-.7 3h-4l-.7-3-2-.9-2.6 1.4-2-3.4 2-2-.1-2.3-2-2 2-3.4 2.6 1.4 2-.9z',
+ staff:'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 21v-2a6.5 6.5 0 0 1 13 0v2M16 4a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 5v2',
+ ledger:'M3.5 4.5H10a3 3 0 0 1 2 1 3 3 0 0 1 2-1h6.5v15H14a3 3 0 0 0-2 1 3 3 0 0 0-2-1H3.5zM12 5.5v15M6.5 9h3M14.5 9h3M6.5 13h3M14.5 13h3',
+ 'pay-rates':'M5 3h14v18H5zM8 6h8v4H8zM8 14h1M12 14h1M16 14h.1M8 17.5h1M12 17.5h1M16 17.5h.1'
+};
+function portalMenuIcon(id){
+  const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg');
+  icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('fill','none');icon.setAttribute('stroke','currentColor');
+  icon.setAttribute('stroke-width','1.65');icon.setAttribute('stroke-linecap','round');icon.setAttribute('stroke-linejoin','round');
+  icon.setAttribute('aria-hidden','true');icon.setAttribute('focusable','false');icon.classList.add('portal-menu-icon');
+  const path=document.createElementNS(ns,'path');path.setAttribute('d',portalMenuPaths[id]);icon.append(path);
+  return icon;
+}
 function mountPortalMenu(){
   const menu=get('menu');menu.replaceChildren();
-  for(const [id,label] of portalMenus()){
-    const b=button(menu,label,()=>portalNavigate(id));b.dataset.page=id;
+  const groups=portalIsAdmin()?[...portalMenuGroups,{label:'관리자 전용',items:adminPortalMenus,admin:true}]:portalMenuGroups;
+  for(const group of groups){
+    const host=add(menu,'div');host.className='portal-menu-group'+(group.admin?' portal-menu-admin':'');
+    host.setAttribute('role','group');host.setAttribute('aria-label',group.label);
+    if(group.admin)add(host,'span','관리자 전용').className='portal-menu-section-label';
+    for(const [id,label] of group.items){
+      const b=button(host,'',()=>portalNavigate(id));b.dataset.page=id;
+      b.append(portalMenuIcon(id));add(b,'span',label).className='portal-menu-label';
+    }
   }
   if(typeof refreshReferenceBadge==='function')void refreshReferenceBadge();
 }

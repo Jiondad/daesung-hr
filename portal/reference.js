@@ -32,7 +32,7 @@ async function refreshReferenceBadge(){
     const count=Number(await rpc('hr_reference_unread'));
     if(epoch!==current||!portalSession||!Number.isSafeInteger(count)||count<0)return;
     const b=get('menu')?.querySelector('button[data-page="inbox"]');
-    if(b){b.textContent='전자결재함';if(count){const badge=add(b,'span',count>99?'99+':String(count));badge.className='reference-menu-badge';b.setAttribute('aria-label','전자결재함 · 미확인 참조 알림 '+count+'건');}else b.removeAttribute('aria-label');}
+    if(b){b.querySelector('.reference-menu-badge')?.remove();if(count){const badge=add(b,'span',count>99?'99+':String(count));badge.className='reference-menu-badge';b.setAttribute('aria-label','전자결재함 · 미확인 참조 알림 '+count+'건');}else b.removeAttribute('aria-label');}
   }catch{/* A failed background notification lookup must not block the portal. */}
   finally{referenceBadgeBusy=false;}
 }

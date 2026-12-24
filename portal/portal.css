@@ -173,3 +173,25 @@ html.portal-restoring #accountButton{pointer-events:none;opacity:.65}
 .employee-master .staff-compact-table select.staff-leave-management{height:24px;min-height:24px;width:76px;min-width:76px;padding:1px 5px;margin:0;font-size:11.5px;line-height:1.25;border-radius:4px}
 .employee-master .staff-master-tools button,.annual-opening-ledger .annual-opening-year button,.annual-opening-ledger>.staffTools button{height:28px;min-height:28px;padding-inline:10px;font-size:12px}
 .employee-master .staff-master-tools input,.employee-master .staff-master-tools select,.annual-opening-ledger .annual-opening-year input,.annual-opening-ledger>.staffTools select{height:28px;min-height:28px;margin:0;font-size:12px;line-height:1.3}
+
+
+/* Employee navigation: compact outline icons and functional groups, desktop and mobile. */
+#menu{gap:0;min-width:0}
+#menu .portal-menu-group{display:grid;gap:2px;min-width:0;padding:0}
+#menu .portal-menu-group+.portal-menu-group{border-top:1px solid #e6ecec;margin-top:7px;padding-top:7px}
+#menu .portal-menu-group button[data-page]{display:flex;align-items:center;gap:9px;min-width:0;width:100%;min-height:32px;margin:0;padding:5px 10px;font-size:13px;font-weight:400;text-align:left;line-height:1.5}
+#menu .portal-menu-group button.active{font-weight:500}
+#menu .portal-menu-icon{width:16px;height:16px;flex:0 0 16px;opacity:.86}
+#menu .portal-menu-label{min-width:0;white-space:nowrap}
+#menu .portal-menu-section-label{display:block;color:var(--muted);font-size:11px;font-weight:400;margin:0 10px 3px}
+#menu .reference-menu-badge{flex-shrink:0;margin-left:auto}
+@media(max-width:800px){
+ #menu{display:flex;align-items:stretch;gap:0;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap}
+ #menu .portal-menu-group{display:flex;align-items:center;gap:1px;flex:0 0 auto;min-width:max-content}
+ #menu .portal-menu-group+.portal-menu-group{border-top:0;border-left:1px solid #e0e6e7;margin:4px 0 4px 4px;padding:0 0 0 4px}
+ #menu .portal-menu-group:first-child{margin:4px 0}
+ #menu .portal-menu-group button[data-page]{width:auto;min-height:34px;gap:5px;padding:6px 9px;white-space:nowrap;font-size:13px}
+ #menu .portal-menu-icon{width:15px;height:15px;flex-basis:15px}
+ #menu .portal-menu-section-label{display:none}
+ #menu .reference-menu-badge{margin-left:0}
+}
