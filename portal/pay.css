@@ -7,8 +7,9 @@
 .pay-preview{overflow:auto;padding:1px 1px 5px}
 .pay-sheet{max-width:190mm;margin:0 auto;padding:18px 20px;background:white;border:1px solid #d1dce0;border-radius:4px;box-shadow:0 2px 8px #132f390d;font-size:12px;line-height:1.35;color:#182d38;font-variant-numeric:tabular-nums}
 .pay-sheet .pay-heading{display:grid;grid-template-columns:1fr 1.6fr 1fr;align-items:center;gap:6px;border-bottom:2px solid #146255;padding:0 0 8px;margin:0 0 8px}
-.pay-brand{display:flex;align-items:center;gap:5px;font-size:11px}
-.pay-brand .mark{width:13px;height:13px;border-width:3px;border-right-width:5px;border-color:#146255}
+.pay-brand{display:flex;align-items:center;gap:6px;font-size:11px;min-width:0}
+.pay-brand>.pay-brand-logo{display:block;flex:0 0 auto;width:min(86px,54%);height:auto;object-fit:contain}
+.pay-brand>strong{white-space:nowrap}
 .pay-title{text-align:center}
 .pay-sheet .pay-title h2{font-size:25px;line-height:1.15;margin:0 0 3px;padding:0;border:0}
 .pay-sheet .pay-title p{font-size:11px;margin:0;color:#536670}

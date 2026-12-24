@@ -4,6 +4,7 @@ on:
     paths:
       - 'portal/pay.css'
       - 'portal/pay.js'
+      - 'portal/daesung_logo.webp'
       - 'portal/pay-rates.js'
       - 'portal/portal.css'
       - 'css/app.css'
@@ -32,6 +33,7 @@ jobs:
             python3 - "$RUNNER_TEMP/payroll-$CASE.pdf" "$CASE" <<'PY'
           import re, sys
           data=open(sys.argv[1],'rb').read()
+          assert re.search(rb'/Subtype\s*/Image\b',data), f'{sys.argv[2]}: printed company logo missing'
           pages=len(re.findall(rb'/Type\s*/Page\b',data))
           assert pages==1, f'{sys.argv[2]}: expected one A4 page, received {pages}'
           box=re.search(rb'/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)',data)

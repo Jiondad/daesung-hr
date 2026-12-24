@@ -1,4 +1,6 @@
 // A4 portrait statement. Actual amounts are read-only ERP values.
+// Resolve relative to this script, including the standalone print regression fixture.
+const payLogoUrl=typeof document!=='undefined'&&document.currentScript?.src?new URL('daesung_logo.webp',document.currentScript.src).href:'daesung_logo.webp';
 const payEarnings=['기본급','자격수당','나이프수당','OP수당','연장수당','철야수당','심야수당','1.5 특근수당','2.0 특근수당','2.5 특근수당','연차수당','학자금보조','통신비','차량유지비','식대','기타수당','비과세수당'];
 const payDeductions=['근로소득세','지방세','건강보험료','장기요양보험료','건강보험료정산분','국민연금','고용보험','고용보험정산분','동호회비','경조금','물품대','기타공제1','기타공제2','연말정산소득세','연말정산주민세'];
 const payAliases={'나이트수당':'나이프수당','지방소득세':'지방세','연말정산지방소득세':'연말정산주민세','고용보험료':'고용보험','국민연금보험료':'국민연금','고용보험료정산분':'고용보험정산분'};
@@ -39,7 +41,9 @@ function payStatement(host,statement,rates,preview){
   const d=statement?.statement_details||{};
   const sheet=add(host,'div');sheet.className='pay-sheet';
   const title=add(sheet,'div');title.className='pay-heading';
-  const brand=add(title,'div');brand.className='pay-brand';add(brand,'i').className='mark';add(brand,'strong','(주)대성스틸');
+  const brand=add(title,'div');brand.className='pay-brand';
+  const logo=add(brand,'img');logo.className='pay-brand-logo';logo.alt='';logo.width=590;logo.height=275;logo.src=payLogoUrl;
+  add(brand,'strong','(주)대성스틸');
   const titleText=add(title,'div');titleText.className='pay-title';add(titleText,'h2','임금명세서');
   add(titleText,'p',(d.pay_month?payText(d.pay_month)+' 귀속 · ':'')+'지급일 '+payText(statement?.pay_date));
   add(title,'span',preview?'양식 미리보기 · 발급용 아님':'본인 확인용').className='pay-document-state';
@@ -92,7 +96,12 @@ async function payroll(){
   select.onchange=draw;draw();
   button(controls,'인쇄 / PDF',()=>printPay(p));
 }
-function printPay(p){
+async function printPay(p){
+  const logo=p.querySelector('.pay-brand-logo');
+  if(logo&&(!logo.complete||!logo.naturalWidth)){
+    try{await logo.decode();}catch{throw Error('회사 로고를 불러오지 못했습니다. 잠시 후 다시 인쇄해 주세요.');}
+  }
+  if(!p.isConnected)return;
   p.classList.add('printMe');document.body.classList.add('printing','pay-printing');
   try{window.print();}finally{p.classList.remove('printMe');document.body.classList.remove('printing','pay-printing');}
 }

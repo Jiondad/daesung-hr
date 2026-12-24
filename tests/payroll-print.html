@@ -16,5 +16,13 @@ const rows=report.querySelectorAll('.pay-table-block tbody tr');
 if(rows.length!==32||!report.querySelector('.pay-person')||!report.querySelector('.pay-net')||!report.querySelector('.pay-notes')||!report.textContent.includes('산출방식 안내'))throw Error('Statement layout missing items');
 if(filled&&!report.textContent.includes('15,500'))throw Error('Populated statement missing value');
 if(!filled&&!report.textContent.includes('양식 미리보기'))throw Error('Preview state missing');
-document.body.dataset.payrollTest='PASS';
+const logo=report.querySelector('.pay-brand-logo');
+if(!logo||report.querySelector('.pay-brand .mark')||!logo.src.endsWith('/portal/daesung_logo.webp'))throw Error('Company logo missing or incorrect');
+function verifyLogo(){
+ if(logo.naturalWidth!==590||logo.naturalHeight!==275)throw Error('Original logo did not load');
+ const logoBox=logo.getBoundingClientRect(),companyBox=report.querySelector('.pay-brand strong').getBoundingClientRect(),titleBox=report.querySelector('.pay-title').getBoundingClientRect();
+ if(logoBox.width<60||Math.abs(logoBox.width/logoBox.height-590/275)>0.04||logoBox.right>companyBox.left+1||companyBox.right>titleBox.left+1)throw Error('Logo sizing or header alignment');
+ document.body.dataset.payrollTest='PASS';
+}
+if(logo.complete)verifyLogo();else logo.addEventListener('load',verifyLogo,{once:true});
 </script></body></html>
