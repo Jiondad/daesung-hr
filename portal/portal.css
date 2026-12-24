@@ -195,3 +195,10 @@ html.portal-restoring #accountButton{pointer-events:none;opacity:.65}
  #menu .portal-menu-section-label{display:none}
  #menu .reference-menu-badge{margin-left:0}
 }
+
+/* Company identity: preserve the dark header; give only the supplied logo a white backing. */
+header .portal-brand>.brand-logo{display:block;flex:0 0 auto;width:51px;height:26px;padding:3px 4px;object-fit:contain;background:#fff;border-radius:3px}
+header .portal-brand>strong,header .portal-brand>.brand-title{white-space:nowrap}
+@media(max-width:480px){
+  header .portal-brand{margin-inline:12px;gap:8px}
+}
