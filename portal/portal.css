@@ -196,16 +196,17 @@ html.portal-restoring #accountButton{pointer-events:none;opacity:.65}
  #menu .reference-menu-badge{margin-left:0}
 }
 
-/* Larger company logo: a white plaque sized to the existing 52px header. */
-header .portal-brand>.brand-logo{display:block;flex:0 0 auto;width:102px;height:46px;padding:3px 7px;object-fit:contain;background:#fff;border-radius:3px}
+/* Flush company-brand panel: white from the left edge through the full header height. */
+header .portal-brand{margin-left:0}
+header .portal-brand>.brand-logo{display:block;flex:0 0 auto;width:130px;height:52px;padding:6px 20px;object-fit:contain;background:#fff;border-radius:0}
 header .portal-brand>strong,header .portal-brand>.brand-title{white-space:nowrap}
 @media(max-width:480px){
-  header .portal-brand{margin-inline:12px;gap:8px}
-  header .portal-brand>.brand-logo{width:92px;height:42px;padding:3px 6px}
+  header .portal-brand{margin-left:0;margin-right:12px;gap:8px}
+  header .portal-brand>.brand-logo{width:104px;height:52px;padding:8px 12px}
 }
 @media(max-width:360px){
-  header .portal-brand{margin-inline:10px;gap:6px}
-  header .portal-brand>.brand-logo{width:84px;height:38px;padding:3px 5px}
+  header .portal-brand{margin-left:0;margin-right:10px;gap:6px}
+  header .portal-brand>.brand-logo{width:94px;height:52px;padding:10px 11px}
   header .portal-brand>strong{font-size:15px}
   header .portal-brand>.brand-title{font-size:13px}
 }

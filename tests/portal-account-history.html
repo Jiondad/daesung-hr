@@ -43,8 +43,11 @@ function approvalRouteEditor(back,opts,{fromHistory=false}={}){if(!fromHistory)p
   const brand=document.querySelector('header .portal-brand'),logoRect=logo.getBoundingClientRect(),title=document.querySelector('.brand-title');
   assert(logo.naturalWidth===590&&logo.naturalHeight===275,'Supplied company logo loaded');
   assert(getComputedStyle(logo).backgroundColor==='rgb(255, 255, 255)'&&getComputedStyle(logo).objectFit==='contain','White logo backing and original aspect ratio');
-  const [expectedLogoWidth,expectedLogoHeight]=innerWidth<=360?[84,38]:innerWidth<=480?[92,42]:[102,46];
-  assert(logoRect.width===expectedLogoWidth&&logoRect.height===expectedLogoHeight,'Enlarged responsive logo size');
+  const expectedLogoWidth=innerWidth<=360?94:innerWidth<=480?104:130;
+  assert(logoRect.width===expectedLogoWidth&&logoRect.height===52,'Full-height responsive logo panel');
+  const headerRect=brand.parentElement.getBoundingClientRect();
+  assert(Math.abs(logoRect.left-headerRect.left)<1&&Math.abs(logoRect.top-headerRect.top)<1&&Math.abs(logoRect.bottom-headerRect.bottom)<1,'White panel reaches all three header edges');
+  assert(getComputedStyle(logo).borderRadius==='0px','No dark corner gaps');
   assert(brand.getBoundingClientRect().height===52,'Existing header height preserved');
   assert(logoRect.height-parseFloat(getComputedStyle(logo).paddingTop)-parseFloat(getComputedStyle(logo).paddingBottom)>=32,'Logo image is visibly taller than the previous version');
   assert(getComputedStyle(brand.parentElement).backgroundColor==='rgb(19, 47, 57)','Dark header preserved');
