@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../portal/push.css">
+<link rel="stylesheet" href="../portal/account-menu.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="../portal/portal.css">
+<link rel="stylesheet" href="../portal/home-mobile.css">
+<link rel="stylesheet" href="../portal/pay.css">
+<link rel="stylesheet" href="../portal/attendance-review.css">
+<link rel="stylesheet" href="../portal/notices.css">
+<link rel="stylesheet" href="../portal/reference.css">
+<link rel="stylesheet" href="../portal/document-list.css">
+<link rel="stylesheet" href="../portal/retirement-settlement.css">
+<link rel="stylesheet" href="../portal/annual-opening.css">
+<script src="../portal/session-init.js"></script>
+</head><body><header><div class="brand">대성스틸 · 테스트<button id="accountButton">계정</button></div></header>
+<div class="layout" id="portalLayout"><aside id="portalSidebar"><nav id="menu"><button>임직원마스터</button></nav></aside><main><p id="message"></p><section id="login" hidden><form id="credentials"></form></section><section id="activate" hidden><form id="activationForm"></form></section><div id="workspace"></div></main></div>
+<script src="../portal/fiscal.js"></script><script src="../portal/employee-order.js"></script><script src="../portal/annual-opening.js"></script><script src="../portal/retirement-settlement.js"></script><script src="../portal/staff-retirement.js"></script><script src="../portal/portal.js"></script><script src="../portal/staff.js"></script>
+<script>
+let portalSession={id:'employee-1',role:'super_admin',name:'테스트'};
+const portalIsAdmin=()=>true,todaySeoul=()=> '2026-12-24';
+const deps=[{id:'dep1',name:'관리팀'},{id:'dep2',name:'영업팀'}];
+const employees=Array.from({length:4},(_,i)=>({id:'employee-'+(i+1),employee_no:'99000'+(i+1),name:'직원 '+(i+1),department_id:i<2?'dep1':'dep2',position_rank:1,hire_date:'2022-01-01',original_hire_date:'2022-01-01',promotion_date:null,termination_date:i===3?'2026-11-01':null,intended_role:i===0?'super_admin':'employee',archived_at:null,leave_management_applies:i!==3,as_of:'2027-01-01',opening:i===2?null:15,used:0,balance:i===2?null:15}));
+request=async path=>{
+ if(path.includes('/functions/v1/hr-activate'))return employees.map(e=>({employee_id:e.id,state:'active',can_manage:true}));
+ if(path.includes('hr_annual_leave_ledger'))return employees.filter(e=>e.leave_management_applies);
+ if(path.includes('hr_retirement_settlement_summary'))return employees;
+ if(path.includes('/employees?'))return employees;
+ if(path.includes('/departments?'))return deps;
+ if(path.includes('/positions?'))return [{rank:1,name:'사원'}];
+ throw Error('Unexpected request '+path);
+};
+const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+function measure(){
+ const table=document.querySelector('.staff-compact-table');
+ const rows=[...table.rows].map(row=>row.getBoundingClientRect().height);
+ const buttonHeights=[...table.querySelectorAll('button')].map(b=>b.getBoundingClientRect().height);
+ const selectHeights=[...table.querySelectorAll('select')].map(b=>b.getBoundingClientRect().height);
+ assert(rows.length>1,'Missing staff rows');
+ assert(table.querySelector('td')&&getComputedStyle(table.querySelector('td')).whiteSpace==='nowrap','Cells may wrap');
+ assert(rows.every(h=>Math.abs(h-31)<=1), 'Rows not slim: '+rows);
+ assert(buttonHeights.length&&buttonHeights.every(h=>Math.abs(h-24)<1),'Buttons not slim: '+buttonHeights);
+ assert(selectHeights.every(h=>Math.abs(h-24)<1),'Selects not slim');
+ return {height:rows[1],rows:rows.length};
+}
+async function verify(){
+ await master();
+ assert(document.querySelectorAll('.employee-master .staff-compact-table tr').length===4,'Wrong active staff list');
+ const staff=measure();
+ assert(getComputedStyle(document.querySelector('.staff-actions').parentElement).display==='table-cell','Action cell not a table cell');
+ assert([...document.querySelectorAll('.staff-actions button')].some(b=>b.textContent==='비밀번호 초기화'),'Staff action missing');
+ const scope=document.querySelector('.staff-master-tools select');scope.value='retired';scope.dispatchEvent(new Event('change'));
+ assert(document.querySelector('.staff-compact-table').textContent.includes('퇴직정산'),'Retired action missing');measure();
+ await ledger(2027);const annual=measure();
+ assert(Math.abs(staff.height-annual.height)<1,'Staff and annual row height mismatch');
+ assert(document.querySelectorAll('.annual-opening-edit').length===3,'Annual editing actions missing');
+ await ledger(2026);measure();assert(!document.querySelector('.annual-opening-edit'),'Read-only ledger changed');
+}
+(async()=>{
+ try{
+   if(new URLSearchParams(location.search).has('width')){await verify();document.body.dataset.result='PASS';return;}
+   document.body.replaceChildren();
+   for(const width of [320,390,800,1440]){
+     const frame=document.createElement('iframe');frame.style.cssText='display:block;border:0;width:'+width+'px;height:900px';
+     const loaded=new Promise(resolve=>frame.onload=resolve);frame.src=location.pathname+'?width='+width;document.body.append(frame);await loaded;
+     for(let i=0;i<80&&!frame.contentDocument.body.dataset.result;i++)await new Promise(r=>setTimeout(r,25));
+     const body=frame.contentDocument.body;
+     assert(body.dataset.result==='PASS',width+'px: '+(body.dataset.error||'no result'));frame.remove();
+   }
+   document.body.dataset.adminDensity='PASS';
+ }catch(e){document.body.dataset.result='FAIL';document.body.dataset.error=e.message;}
+})();
+</script></body></html>

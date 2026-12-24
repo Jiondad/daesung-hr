@@ -133,7 +133,7 @@ async function ledger(year){
     const choice=add(label,'select');for(const e of registeredRetired){const option=add(choice,'option',e.employee_no+' · '+e.name+' · '+e.termination_date);option.value=e.employee_no;}
     button(retirementTools,'퇴직정산',()=>openRetirement(choice.value)).className='alt';
   }
-  const t=table(p,['No.','부서','사번','성명','입사일','회기 참고일수','기초 기준일','기초연차','사용연차','장부 잔여','기초연차 수정','퇴직정산']);t.classList.add('staff-order-table');
+  const t=table(p,['No.','부서','사번','성명','입사일','회기 참고일수','기초 기준일','기초연차','사용연차','장부 잔여','기초연차 수정','퇴직정산']);t.classList.add('staff-order-table','staff-compact-table');
   for(const [index,e] of sorted.entries()){
     const row=t.insertRow();
     [index+1,departmentName(e),e.employee_no,e.name,e.hire_date,fiscalReference(e.hire_date,year).toLocaleString('ko-KR',{maximumFractionDigits:3}),e.as_of??'미등록',e.opening??'—',e.used??'—',e.balance??'—'].forEach(v=>add(row,'td',String(v)));

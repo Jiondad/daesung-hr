@@ -1,0 +1,36 @@
+name: Verify compact administrator lists
+on:
+  push:
+    paths:
+      - 'portal/staff.js'
+      - 'portal/portal.js'
+      - 'portal/portal.css'
+      - 'portal/retirement-settlement.css'
+      - 'portal/index.html'
+      - 'css/app.css'
+      - 'tests/admin-list-density.html'
+      - '.github/workflows/verify-admin-list-density.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify shared staff and ledger row and button heights
+        run: |
+          set -eu
+          node --check portal/staff.js
+          node --check portal/portal.js
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          python3 -m http.server 8768 --bind 127.0.0.1 > "$RUNNER_TEMP/admin-density-http.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8768/tests/admin-list-density.html; then break; fi
+            sleep 1
+          done
+          "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size=1440,900 --virtual-time-budget=30000 --dump-dom http://127.0.0.1:8768/tests/admin-list-density.html > "$RUNNER_TEMP/admin-density.html"
+          grep -oE 'data-(admin-density|error|result)="[^"]*"' "$RUNNER_TEMP/admin-density.html" || true
+          grep -q 'data-admin-density="PASS"' "$RUNNER_TEMP/admin-density.html"

@@ -33,8 +33,11 @@ function renderAttendanceReport(host,review,person,employeeNo,month){
   add(meta,'strong',confirmed.label);if(confirmed.stamp)add(meta,'span',(status.state==='changed'?'이전 확인 ':'')+confirmed.stamp);
   const sums=add(heading,'div');sums.className='attendance-summaries';
   const s=review.summary||{};
-  const item=add(sums,'div');item.className='attendance-summary';
-  add(item,'span','연차');add(item,'strong',attendanceNumber(s.annual_days)+'일');add(item,'small','승인분 · 예정 포함');
+  function summary(label,value,detail){
+    const item=add(sums,'div');item.className='attendance-summary';
+    add(item,'span',label);add(item,'strong',value);add(item,'small',detail);
+  }
+  summary('연차',attendanceNumber(s.annual_days)+'일','승인분 · 예정 포함');
   const t=table(report,['일자','요일','근태상황','출근','퇴근','지각','조퇴','외출','연장','철야','심야','1.5특근','2.0특근','2.5특근']);
   t.className='attendance-day-table';
   const colgroup=document.createElement('colgroup');
@@ -61,6 +64,15 @@ function renderAttendanceReport(host,review,person,employeeNo,month){
     const cell=add(totalRow,'td',attendanceHourText(known[index]?value:null));
     cell.title=known[index]+' / '+review.days.length+'일 등록';
   });
+  // Use the same displayed daily values as the footer. Missing ERP data is not zero.
+  function hourSummary(label,key,detail){
+    const index=attendanceHourFields.indexOf(key),days=known[index];
+    const value=days?attendanceHourText(totals[index])+'시간':'—';
+    const state=days===0?'미연계':days<review.days.length?'일부 실적':'월 합계';
+    summary(label,value,detail?detail+' · '+state:state);
+  }
+  hourSummary('연장','overtime_hours','');
+  hourSummary('특근','special_15_hours','1.5특근만');
   const notes=add(report,'div');notes.className='attendance-report-notes';
   add(notes,'p','연차 1일, 오전·오후 반차 각 0.5일, 반반차 0.25일 · 해당월 승인분(예정 포함).');
   add(notes,'p','지각·조퇴·외출은 30분 단위 반올림 표시. 단위: 시간, 합계는 일별 표시값의 합산이며 원천 실적은 변경하지 않습니다.');

@@ -24,5 +24,5 @@
 .retirement-actions{display:flex;justify-content:flex-end;margin-top:10px}
 .retirement-result{margin-top:12px;border-top:1px solid #cbd9d6;padding-top:12px}
 .retirement-equation{font-weight:500;font-size:13px;color:#195950}
-.retirement-row-button{white-space:nowrap;font-size:11px!important;padding:4px 8px!important}
+.retirement-row-button{white-space:nowrap}
 @media(max-width:760px){.retirement-panel{padding:10px}.retirement-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.retirement-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.retirement-metric strong{font-size:18px}.retirement-reference-heading{align-items:flex-start;flex-direction:column}.retirement-metric{padding:7px}.retirement-panel-heading h2{font-size:16px}}

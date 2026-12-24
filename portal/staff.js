@@ -72,7 +72,7 @@ async function master({retirementEmployeeNo=null}={}){
       return !needle||terms.includes(needle);
     });
     count.textContent='검색 결과 '+filtered.length+'명 / '+staff.length+'명';
-    const t=table(results,['No.','부서','사번','성명','직급','입사일','퇴사일','연차관리적용','권한','상태','계정 상태','관리']);t.classList.add('staff-order-table');
+    const t=table(results,['No.','부서','사번','성명','직급','입사일','퇴사일','연차관리적용','권한','상태','계정 상태','관리']);t.classList.add('staff-order-table','staff-compact-table');
     for(const [index,e] of filtered.entries()){
       const row=t.insertRow(),state=e.archived_at?'삭제':e.termination_date?(e.termination_date<=todaySeoul()?'퇴직':'퇴직예정'):'재직';
       [String(index+1),departmentName(e),e.employee_no,e.name,ranks.find(r=>r.rank===e.position_rank)?.name,e.hire_date,e.termination_date].forEach(v=>add(row,'td',v||'—'));
@@ -80,7 +80,7 @@ async function master({retirementEmployeeNo=null}={}){
       [staffRoleLabel[e.intended_role]||'—',state].forEach(v=>add(row,'td',v||'—'));
       const account=accountMap.get(e.id);
       add(row,'td',staffAccountLabels[account?.state]||'—');
-      const actions=row.insertCell();actions.className='staff-actions';
+      const actions=add(row.insertCell(),'div');actions.className='staff-actions';
       const protectedTarget=e.id===portalSession.id||e.intended_role==='super_admin'||portalSession.role==='admin'&&e.intended_role==='admin';
       if(!e.archived_at){
         button(actions,'수정',()=>editEmployee(e,deps,ranks)).className='alt';

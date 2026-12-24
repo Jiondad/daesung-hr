@@ -158,3 +158,18 @@ html.portal-restoring #accountButton{pointer-events:none;opacity:.65}
 .documents-module .attendance-reason-chip:hover,.documents-module .attendance-reason-chip[aria-pressed="true"]{background:#dceee9;border-color:#79a99e;color:#075b49}
 .documents-module .attendance-reason-chip:focus-visible{outline:2px solid #076b59;outline-offset:2px}
 @media screen and (max-width:720px){.documents-module .attendance-reason-chip{min-height:30px;padding-inline:12px}}
+
+/* Shared compact table density for employee master and annual leave ledger. */
+.staff-compact-table{font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums}
+.staff-compact-table th,.staff-compact-table td{height:31px;padding:3px 7px;font-size:12px;line-height:1.35;vertical-align:middle;white-space:nowrap}
+.staff-compact-table th{font-weight:500}
+.staff-compact-table td{font-weight:300}
+.staff-compact-table .staff-actions{display:flex;align-items:center;gap:4px;min-height:0;white-space:nowrap}
+.staff-compact-table button,.employee-master .staff-master-tools button,.annual-opening-ledger .annual-opening-year button,.annual-opening-ledger>.staffTools button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:24px;min-height:24px;width:auto;min-width:0;padding:2px 8px;margin:0;border-radius:4px;font-size:11.5px;font-weight:400;line-height:1.25;white-space:nowrap}
+.staff-compact-table button.alt,.employee-master .staff-master-tools button.alt,.annual-opening-ledger>.staffTools button.alt{background:#fff;border:1px solid #cfdad7;color:#315650}
+.staff-compact-table button.alt:hover,.employee-master .staff-master-tools button.alt:hover,.annual-opening-ledger>.staffTools button.alt:hover{background:#edf4f1;border-color:#8baea3}
+.staff-compact-table .staff-remove{background:#fff;color:#a43c42;border-color:#d7b9bb}
+.staff-compact-table .staff-remove:hover{background:#fff1f1}
+.employee-master .staff-compact-table select.staff-leave-management{height:24px;min-height:24px;width:76px;min-width:76px;padding:1px 5px;margin:0;font-size:11.5px;line-height:1.25;border-radius:4px}
+.employee-master .staff-master-tools button,.annual-opening-ledger .annual-opening-year button,.annual-opening-ledger>.staffTools button{height:28px;min-height:28px;padding-inline:10px;font-size:12px}
+.employee-master .staff-master-tools input,.employee-master .staff-master-tools select,.annual-opening-ledger .annual-opening-year input,.annual-opening-ledger>.staffTools select{height:28px;min-height:28px;margin:0;font-size:12px;line-height:1.3}
