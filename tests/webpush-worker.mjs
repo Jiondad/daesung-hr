@@ -16,4 +16,8 @@ await fire('notificationclick',{notification:{data:{target:'reference-unread'},c
 assert.equal(opened[0],scope+'index.html?hrpush=reference-unread');
 await fire('notificationclick',{notification:{data:{target:'https://evil.test'},close(){}}});
 assert.equal(opened[1],scope+'index.html?hrpush=pending');
+await fire('push',{data:{json:()=>({id:'notice',body:'새로운 중요 인사공지가 등록되었습니다.',target:'news'})}});
+assert.equal(shown[2][1].data.target,'news');
+await fire('notificationclick',{notification:{data:{target:'news'},close(){}}});
+assert.equal(opened[2],scope+'index.html?hrpush=news');
 console.log('WEB_PUSH_WORKER_PASS');

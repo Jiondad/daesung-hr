@@ -30,7 +30,7 @@ async function reconcilePushOwner(){
 }
 function pushTarget(){
  const q=new URLSearchParams(location.search),v=q.get('hrpush');
- return ['pending','reference-unread','mine','settings'].includes(v)?v:null;
+ return ['pending','reference-unread','mine','settings','news'].includes(v)?v:null;
 }
 function clearPushTarget(){const u=new URL(location.href);u.searchParams.delete('hrpush');history.replaceState(history.state,'',u);}
 async function mountPushSettings(parent,{compact=false}={}){
@@ -60,7 +60,7 @@ async function mountPushSettings(parent,{compact=false}={}){
     registered=result?.registered===true;delivery=result?.last_result;
   }
   if(registered){
-    status.textContent='이 기기에서 결재·참조 푸시를 받습니다.'+(delivery?' · 최근 전송: '+({sent:'푸시 서비스 수락',pending:'대기',sending:'전송 중',failed:'실패',skipped:'종료'}[delivery]||'대기'):'');
+    status.textContent='이 기기에서 결재·참조·중요 공지 푸시를 받습니다.'+(delivery?' · 최근 전송: '+({sent:'푸시 서비스 수락',pending:'대기',sending:'전송 중',failed:'실패',skipped:'종료'}[delivery]||'대기'):'');
     button(actions,'테스트 알림 보내기',async()=>{
       await rpc('hr_push_test',{p_device:local.id});
       if(valid())status.textContent='테스트 전송을 요청했습니다. 스마트폰 알림 화면을 확인하세요.';
@@ -69,7 +69,7 @@ async function mountPushSettings(parent,{compact=false}={}){
   }else if(Notification.permission==='denied'){
     status.textContent='알림이 차단되어 있습니다. 브라우저 사이트 설정에서 알림을 허용한 뒤 다시 접속하세요.';
   }else{
-    status.textContent='결재·참조 요청을 놓치지 않도록 이 기기의 알림을 허용하세요.';
+    status.textContent='결재·참조 요청과 중요 공지를 놓치지 않도록 이 기기의 알림을 허용하세요.';
     if(key)button(actions,'알림 허용',async()=>{
       // The permission call occurs synchronously within the user's button click.
       const permission=await Notification.requestPermission();

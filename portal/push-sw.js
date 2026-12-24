@@ -1,5 +1,5 @@
 // Intentionally no fetch handler and no caching of HR pages or credentials.
-const targets=new Set(['pending','reference-unread','mine','settings']);
+const targets=new Set(['pending','reference-unread','mine','settings','news']);
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('push',event=>{

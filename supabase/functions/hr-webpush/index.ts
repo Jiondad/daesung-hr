@@ -10,6 +10,7 @@ const bodies:Record<string,string>={
  reference_submit:"참조 근태 문서가 상신되었습니다.",reference_progress:"참조 근태 문서의 결재가 진행되었습니다.",
  reference_approved:"참조 근태 문서가 최종 승인되었습니다.",reference_rejected:"참조 근태 문서가 반려되었습니다.",reference_cancelled:"참조 근태 문서가 취소되었습니다.",
  owner_approved:"내 근태 문서가 최종 승인되었습니다.",owner_rejected:"내 근태 문서가 반려되었습니다.",owner_cancelled:"내 근태 문서가 취소되었습니다.",
+ important_notice:"새로운 중요 인사공지가 등록되었습니다.",
  test:"스마트폰 알림이 정상적으로 도착했습니다."
 };
 async function rpc(name:string,body:Record<string,unknown>){
@@ -20,7 +21,7 @@ async function rpc(name:string,body:Record<string,unknown>){
 async function send(job:Job,config:{public_key:string;private_key:string}){
  if(!allowed.test(job.endpoint)||!bodies[job.event_type])return "failed";
  try{
-  const payload=JSON.stringify({id:job.id,body:bodies[job.event_type],target:job.event_type==="approval"?"pending":job.event_type.startsWith("reference_")?"reference-unread":job.event_type.startsWith("owner_")?"mine":"settings"});
+  const payload=JSON.stringify({id:job.id,body:bodies[job.event_type],target:job.event_type==="important_notice"?"news":job.event_type==="approval"?"pending":job.event_type.startsWith("reference_")?"reference-unread":job.event_type.startsWith("owner_")?"mine":"settings"});
   const details=webpush.generateRequestDetails({endpoint:job.endpoint,keys:{p256dh:job.p256dh,auth:job.auth}},payload,{
    TTL:3600,urgency:"high",vapidDetails:{subject:"https://jiondad.github.io/daesung-hr/",publicKey:config.public_key,privateKey:config.private_key}
   });

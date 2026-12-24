@@ -7,7 +7,7 @@ const portalIsAdmin=()=>['admin','super_admin'].includes(role);
 window.confirm=()=>true;
 window.fetch=()=>{throw Error('Unexpected network request');};
 const rpc=async(name,data={})=>{
-  if(name==='hr_notices')return structuredClone(items);
+  if(name==='hr_notices'||name==='hr_notice_listing')return structuredClone(items);
   if(name==='hr_read_notice'){const item=items.find(n=>n.id===data.p_id);if(item)item.is_read=true;readCalls++;return null;}
   if(name==='hr_notice_files')return structuredClone(files.filter(f=>items.some(n=>n.id===f.notice_id)));
   if(!portalIsAdmin())throw Error('Permission denied');
@@ -15,16 +15,16 @@ const rpc=async(name,data={})=>{
     const f={id:'file-'+(++sequence),object_path:'file-'+sequence,filename:data.p_name,size_bytes:data.p_size};reservations.push(f);return f;
   }
   if(name==='hr_discard_notice_file'){discarded++;reservations=reservations.filter(f=>f.id!==data.p_id);return true;}
-  if(!['hr_manage_notices','hr_save_notice_files'].includes(name))throw Error('Unknown RPC');
+  if(!['hr_manage_notices','hr_save_notice_with_alert'].includes(name))throw Error('Unknown RPC');
   if(data.p_action==='list')return structuredClone(items);
   if(fail)throw Error('저장 실패');
   if(data.p_action==='create'){
-    const notice={id:'fixture-'+(++sequence),title:data.p_title,body:data.p_body,published_at:'2026-12-23T01:00:00Z',updated_at:'v1',is_read:false};
-    items.unshift(notice);attachMock(notice.id,data);return {ok:true,id:notice.id,updated_at:notice.updated_at};
+    const notice={id:'fixture-'+(++sequence),title:data.p_title,body:data.p_body,published_at:'2026-12-23T01:00:00Z',updated_at:'v1',is_read:false,is_important:data.p_important===true};
+    items.unshift(notice);attachMock(notice.id,data);return {ok:true,id:notice.id,updated_at:notice.updated_at,important:notice.is_important,queued_devices:notice.is_important?2:0};
   }
   const notice=items.find(n=>n.id===data.p_id&&n.updated_at===data.p_expected);
   if(!notice)return {ok:false};
-  if(data.p_action==='update'){notice.title=data.p_title;notice.body=data.p_body;notice.updated_at='v'+(++sequence+1);attachMock(notice.id,data);}
+  if(data.p_action==='update'){notice.title=data.p_title;notice.body=data.p_body;notice.is_important=data.p_important===true;notice.updated_at='v'+(++sequence+1);attachMock(notice.id,data);}
   if(data.p_action==='remove')items=items.filter(n=>n!==notice);
   return {ok:true,id:notice.id,updated_at:notice.updated_at};
 };
@@ -52,26 +52,33 @@ async function test(){
   assert(uploaded===1&&files.length===1&&document.querySelector('.notice-file-list').textContent.includes(noticeExpiry(files[0].expires_at)),'file saved and deletion date');
   assert(items.length===1&&items[0].title==='공지 시험','create persisted');
   assert(document.querySelector('.notice-body').textContent.includes('<b>문자 그대로</b>')&&!document.querySelector('.notice-body b'),'plain text rendering');
+  findButton('목록').click();await until(()=>document.querySelector('.notice-list-row'),'return list');
+  assert(!document.querySelector('.notice-body')&&!document.querySelector('details')&&document.querySelector('.notice-list-date').textContent==='2026-12-23','list title and right date only');
+  document.querySelector('.notice-title-link').click();await until(()=>findButton('수정'),'open separate detail');
   findButton('수정').click();fill('수정 시험','변경 내용');findButton('수정 저장').click();
   await until(()=>get('message').textContent==='공지를 수정했습니다.','update');
   assert(items[0].title==='수정 시험','update persisted');
   role='employee';items[0].is_read=false;await renderNotices();
   assert(!findButton('공지 등록')&&!findButton('수정')&&!findButton('삭제'),'employee read-only controls');
-  document.querySelector('.notice-detail summary').click();await until(()=>items[0].is_read,'read receipt');
+  document.querySelector('.notice-title-link').click();await until(()=>items[0].is_read,'read receipt');
   assert(readCalls>0,'read receipt call');
   findButton('fixture.pdf').click();await until(()=>downloaded===files[0].id,'employee file download');
   const home=add(workspace,'div');dashboardNoticeList(home,await rpc('hr_notices'));
   assert(home.textContent.includes('수정 시험'),'home notice linked');
-  home.querySelector('button').click();await until(()=>document.querySelector('.notice-detail')?.open,'dashboard opens notice');
+  home.querySelector('button').click();await until(()=>document.querySelector('.notice-full'),'dashboard opens notice');
   role='admin';await renderNotices();findButton('공지 등록').click();fill('실패 시험','내용');dropFixture('retry.pdf');fail=true;findButton('등록').click();
   await until(()=>get('message').textContent==='저장 실패','save failure');
   assert(document.querySelector('.notice-editor input').value==='실패 시험'&&discarded===1&&document.querySelector('.notice-file-list').textContent.includes('retry.pdf'),'failed save preserves input and retires temporary file');fail=false;
   findButton('취소').click();
+  document.querySelector('.notice-title-link').click();await until(()=>findButton('수정'),'open admin detail');
   findButton('수정').click();document.querySelector('.notice-file-picker button[aria-label="fixture.pdf 첨부 제외"]').click();findButton('수정 저장').click();
   await until(()=>get('message').textContent==='공지를 수정했습니다.'&&files.length===0,'remove attached file');
   assert(document.documentElement.scrollWidth<=innerWidth+2,'horizontal overflow');
   findButton('삭제').click();await until(()=>get('message').textContent==='공지를 삭제했습니다.','remove');
   assert(items.length===0&&document.querySelector('.notice-empty'),'remove hidden');
+  findButton('공지 등록').click();fill('중요 공지','필독');document.querySelector('.notice-important-option input').checked=true;findButton('등록').click();await until(()=>get('message').textContent.includes('전체 알림 요청 2개 기기'),'important broadcast requested');
+  assert(items[0].is_important&&document.querySelector('.notice-full .notice-important'),'important detail badge');
+  findButton('목록').click();await until(()=>document.querySelector('.notice-list-row'),'important list');assert(document.querySelector('.notice-list-row .notice-important'),'important list badge');assert(document.documentElement.scrollWidth<=innerWidth+2,'mobile list fits');
   document.body.dataset.noticeTest='PASS';
 }
 test().catch(e=>{document.body.dataset.noticeTest='FAIL';document.body.dataset.testError=e.message;});

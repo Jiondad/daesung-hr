@@ -10,6 +10,13 @@ on:
       - 'portal/portal.js'
       - 'portal/index.html'
       - 'tests/notice-management.html'
+      - 'tests/important-notice.sql'
+      - 'tests/webpush-worker.mjs'
+      - 'portal/push-sw.js'
+      - 'portal/push.js'
+      - 'portal/auth.js'
+      - 'supabase/functions/hr-webpush/index.ts'
+      - 'supabase/migrations/20261224_hr_important_notices.sql'
       - '.github/workflows/verify-notice-management.yml'
   workflow_dispatch:
 permissions:
@@ -39,3 +46,26 @@ jobs:
             fi
             echo "Notice test width $WIDTH PASS"
           done
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify SQL in isolated database
+        env:
+          PGPASSWORD: synthetic_only
+        run: psql -h localhost -U postgres -d synthetic -v ON_ERROR_STOP=1 -f tests/important-notice.sql
+      - name: Verify worker routing
+        run: node tests/webpush-worker.mjs
