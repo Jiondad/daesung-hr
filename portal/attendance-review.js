@@ -79,6 +79,8 @@ async function monthlyAttendance(){
   const toolbar=add(p,'div');toolbar.className='staffTools attendance-toolbar';
   let target=portalSession.id,month=todaySeoul().slice(0,7),person=portalSession.name,employeeNo=portalSession.employee_no;
   let rev=0,review=null,confirming=false;
+  const linked=typeof erpReadCapabilities==='function'&&(await erpReadCapabilities()).attendance===true;
+  if(!p.isConnected)return;
   if(portalIsAdmin()){
     const employees=await staffList('all');
     if(!p.isConnected)return;
@@ -126,6 +128,11 @@ async function monthlyAttendance(){
   async function draw(){
     const seq=++rev;review=null;syncActions();result.replaceChildren();add(result,'p','조회 중');
     try{
+      if(linked&&month<=todaySeoul().slice(0,7)){
+        const r=await erpReadRequest('attendance',{employee:target,month:month+'-01',active:()=>seq===rev&&p.isConnected});
+        if(seq!==rev||!p.isConnected)return;
+        if(r.state==='no_data'){result.replaceChildren();add(result,'p','해당월 ERP 근태 실적이 없습니다. 본인확인은 실적 조회 후 가능합니다.');return;}
+      }
       const data=await rpc('hr_monthly_attendance_review',{p_employee:target,p_month:month+'-01'});
       if(seq!==rev||!p.isConnected)return;
       if(!Array.isArray(data?.days)||!data.days.length)throw Error('조회 자료 없음');
@@ -135,3 +142,4 @@ async function monthlyAttendance(){
   }
   await draw();
 }
+

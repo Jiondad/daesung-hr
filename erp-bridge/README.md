@@ -23,3 +23,23 @@
 
 ## Web/CRM Windows 서버 연결 사전진단
 설치 대상으로 기존 ERP 연결 Web/CRM Windows 서버를 확정했다. 운영 브리지 설치 전에 [Windows 읽기 전용 진단](windows/README.md)을 실행해 실제 Oracle 버전, 필수 컬럼, 문자셋, 제약/인덱스, 트리거, E_DILIG 13개 코드를 확인한다. `oracle_preflight.py`는 Oracle 조회만 수행하고 기존 전송 모듈이나 Supabase에는 연결하지 않는다. 진단 JSON에는 접속 주소·계정·비밀번호·직원 및 근태 행이 포함되지 않는다. 진단 결과를 확인하기 전에는 설치 SQL이나 상주 서비스를 가동하지 않는다.
+
+## ERP 조회 모듈(후보, 2026-12-24)
+
+월근태·급여·제증명서 조회는 **기존 쓰기 모듈과 동일한 사내 미들웨어 안의 별도 읽기 워커**로 구현한다. 브라우저/GitHub Pages에서 Oracle 직접 연결하지 않는다. 세 조회 기능은 설치 후에도 초기값 모두 OFF이며, 운영 설정·실제 Oracle 업무 조회 전에 마이크로모스의 조회 계약 및 테스트 환경이 필요하다.
+
+- 월근태: 승인된 신청과 기존 달력은 변경하지 않으며, ERP 실적의 선택 사번·월 스냅샷을 마이홈의 기존 본인확인 화면과 연계한다. 사원 본인 또는 관리자만 접근하고 확인 여부는 기존 실적 fingerprint로 검증한다. 데이터 미수신·미조회는 0으로 대체하지 않는다.
+- 급여: 본인의 조회월 및 ERP 공개 확정 자료만 표시. 급여 금액·항목은 재계산하지 않고 ERP 반환값을 사용. 기존 A4 서식은 유지한다.
+- 제증명: 본인의 최종결재된 문서에 한해 원천 인사정보를 조회. 용도·제출처·직무 및 주소/생년월일 기재여부는 신청에서 결재하고, ERP의 사번·성명·부서·직위·입퇴사일·필요 시 주소/생년월일·직무를 조회한다. 주민등록번호 전체는 반환 계약에 포함하지 않는다. 별도 퇴직자 발급(관리자 대리 발급) 정책은 미확정.
+- 급여·제증명 응답은 브라우저마다 생성되는 RSA-OAEP SHA-256 공개키와 AES-GCM으로 암호화한 뒤 요청자에게 한번만 반환. 원문을 중간 DB에 적재하거나 로그로 출력하지 않는다. 2분 만료, 소진 시 암호문 즉시 삭제. 요청/워커 claim 시 만료 행 삭제; 워커 중단 시에도 만료된 행은 반환되지 않으며 운영에서는 DBA 소유 정기 삭제 작업을 추가할 것을 권장한다. 월근태 스냅샷만 본인확인용으로 마이홈 DB에 보관되며 최신 요청만 반영한다.
+
+### 후보 설치 순서 (격리 테스트 환경 전용)
+
+1. 기존 읽기/쓰기 Oracle 권한을 분리하고, DBA에게 본인·월로 필터링하는 읽기 전용 뷰 또는 SELECT 계약을 요청한다. 기존 쓰기 계정과 조회 계정을 재사용하지 않는다. Oracle 직접 외부 공개 금지.
+2. 현재 마이홈의 employee/roles/request/decision/attendance_actuals 객체를 가진 테스트 DB에 `setup/postgres-read.sql` 적용. 생성되는 `hr_erp_reader`는 기본 NOLOGIN이고 전용 함수만 실행한다. DBA가 전용 LOGIN과 비밀번호를 안전하게 설정한다. Supabase API 공개 role에 전용 워커 권한을 부여하지 않는다. 운영 DDL은 이 후보에 포함되지 않는다(자동 migration 없음).
+3. 사내 서버에서 기존 Python 가상환경 의존성 설치. 기존 Oracle Client 경로 및 DSN을 유지하고, `ORACLE_READ_USER`, `ORACLE_READ_PASSWORD`, `HR_READ_DATABASE_DSN`(current_user=hr_erp_reader), 인증서 경로(`PGSSLROOTCERT`), `HR_ERP_READ_QUERY_FILE`(사내 전용 SQL JSON 파일)을 설정한다. 암호·SQL·개인정보는 커밋하지 않는다.
+4. `python worker.py --read-check`로 설정 및 연결만 확인(Oracle SELECT 1 FROM DUAL, 실제 인사/급여 조회 없음). 이후 격리 실제 데이터 계약 검증 및 보안 검증을 실시한다.
+5. 승인 후만 워커 `HR_ERP_READ_ENABLE=YES` 및 `python worker.py --read-run`을 실행하고 테스트 DB의 필요한 `hr_erp_read.settings.enabled` 개별 항목을 켠다. 기존 INSERT 활성화가 승인된 경우에만 `python worker.py --run --with-reads`로 한 프로세스에서 독립 실행 가능. `--run` 단독은 쓰기 전용이고 기존 동작 유지. DB/웹 배포 순서는 테스트 DB 스키마→워커→프런트엔드, 실제 설치 시 화면과 DB 버전 동시 관리.
+6. 활성화된 조회 권한을 회수하거나 조회 설정을 false로 변경하면 새 요청 및 응답 전달 차단. 운영 적용 전 실제 월근태/명세서 대조, 공개일·공개여부 검증, 퇴직자·타인 접근, 인증/세션, 동시 사용자와 네트워크 장애 확인.
+
+공급업체가 제공하는 각 SELECT의 결과 alias/bind 계약은 [조회모듈 후보 계약](../docs/erp-read-interface-candidate.md)을 참조한다. 실제 DSSTEEL 테이블과 필드명은 미확정이며 임의 SQL로 대체하지 않는다.

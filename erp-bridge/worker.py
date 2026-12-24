@@ -205,8 +205,17 @@ def main():
     group=parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--check",action="store_true")
     group.add_argument("--run",action="store_true")
+    group.add_argument("--read-check",action="store_true")
+    group.add_argument("--read-run",action="store_true")
+    parser.add_argument("--with-reads",action="store_true",help="Run independent read worker alongside existing INSERT loop")
     args=parser.parse_args()
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
+    if args.read_check or args.read_run:
+        from read_worker import run_reader,ReadHold
+        try:return run_reader(check=args.read_check)
+        except (ReadHold,KeyError,OSError,ValueError):
+            LOG.error("ERP read configuration unavailable");return 2
+    if args.with_reads and not args.run:parser.error("--with-reads requires --run")
     if args.run and os.getenv("HR_ERP_ENABLE")!="YES":
         parser.error("Dispatch disabled. Explicit HR_ERP_ENABLE=YES required.")
     cutoff=None
@@ -223,6 +232,14 @@ def main():
         conn.call_timeout=10000
         return conn
     oracle=Oracle(oracle_connect,os.environ["ORACLE_OWNER"])
+    if args.with_reads:
+        if os.getenv("HR_ERP_READ_ENABLE")!="YES":parser.error("--with-reads requires HR_ERP_READ_ENABLE=YES")
+        from read_worker import run_reader
+        import threading
+        def background_reader():
+            try:run_reader()
+            except Exception:LOG.error("ERP read module stopped; INSERT module unchanged")
+        threading.Thread(target=background_reader,name="erp-read",daemon=True).start()
     while True:
         try:
             with psycopg.connect(os.environ["HR_DATABASE_DSN"],sslmode="verify-full",connect_timeout=10,autocommit=True) as con:
@@ -247,3 +264,4 @@ def main():
 
 if __name__=="__main__":
     raise SystemExit(main())
+

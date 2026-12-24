@@ -1,0 +1,52 @@
+name: Verify ERP read candidate
+on:
+  push:
+    paths:
+      - 'erp-bridge/**'
+      - 'portal/erp-read.js'
+      - 'portal/pay.js'
+      - 'portal/documents.js'
+      - 'portal/attendance-review.js'
+      - '.github/workflows/verify-erp-read.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic_only
+          POSTGRES_DB: synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test dependency
+        run: python -m pip install cryptography==50.0.0
+      - name: Mock Oracle and browser cryptographic contract
+        run: |
+          python -m unittest discover -s erp-bridge/tests -v
+          node erp-bridge/tests/browser_crypto_test.cjs
+          for js in portal/erp-read.js portal/pay.js portal/documents.js portal/attendance-review.js; do node --check "$js"; done
+      - name: PostgreSQL isolated privilege and result fixture
+        env:
+          PGPASSWORD: synthetic_only
+        run: |
+          set -eu
+          for sql in erp-bridge/tests/read_pg_fixture.sql erp-bridge/setup/postgres-read.sql erp-bridge/tests/read_pg_assert.sql; do
+            psql -h 127.0.0.1 -U postgres -d synthetic -v ON_ERROR_STOP=1 -f "$sql"
+          done

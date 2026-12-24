@@ -25,6 +25,8 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v4
+      - name: Install cryptographic test dependency
+        run: python3 -m pip install cryptography==50.0.0
       - name: Oracle transaction contract (mock)
         run: python3 -m unittest discover -s erp-bridge/tests -v
       - name: PostgreSQL isolated fixture

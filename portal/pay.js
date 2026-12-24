@@ -43,7 +43,7 @@ function payStatement(host,statement,rates,preview){
   const titleText=add(title,'div');titleText.className='pay-title';add(titleText,'h2','임금명세서');
   add(titleText,'p',(d.pay_month?payText(d.pay_month)+' 귀속 · ':'')+'지급일 '+payText(statement?.pay_date));
   add(title,'span',preview?'양식 미리보기 · 발급용 아님':'본인 확인용').className='pay-document-state';
-  payMeta(sheet,[['팀명',d.department_name],['사번',preview?null:portalSession.employee_no],['성명',preview?null:portalSession.name],['생년월일',d.birth_date]],'pay-person');
+  payMeta(sheet,[['팀명',d.department_name],['사번',preview?null:portalSession.employee_no],['성명',preview?null:(d.employee_name??portalSession.name)],['생년월일',d.birth_date]],'pay-person');
   payMeta(sheet,[['이월연차',payFormat(d.opening_leave)],['사용연차',payFormat(d.used_leave)],['잔여연차',payFormat(d.remaining_leave)]],'pay-leave');
   add(sheet,'h3','근무 및 근태 내역').className='pay-section-heading';
   payMeta(sheet,[['총근무일수',payFormat(d.work_days)],['총근무시간',payFormat(d.work_hours)],['연장근로시간',payFormat(d.overtime_hours)],['철야근로시간',payFormat(d.overnight_hours)],['심야근로시간',payFormat(d.night_hours)],['1.5 특근시간',payFormat(d.special_15_hours)],['2.0 특근시간',payFormat(d.special_20_hours)],['2.5 특근시간',payFormat(d.special_25_hours)],['결근/무급일수',payFormat(d.absence_unpaid_days)],['지각/조퇴/외출',payText(d.late_early_out)]],'pay-attendance');
@@ -72,6 +72,8 @@ function payStatement(host,statement,rates,preview){
 }
 async function payroll(){
   const p=panel('급여명세서');p.classList.add('pay-module');
+  if(typeof erpReadCapabilities==='function'&&(await erpReadCapabilities()).payroll===true){if(p.isConnected)await erpPayroll(p);return;}
+  if(!p.isConnected)return;
   const statements=await rpc('hr_my_pay_a4');
   if(!p.isConnected)return;
   const controls=add(p,'div');controls.className='pay-controls';
@@ -96,3 +98,4 @@ function printPay(p){
   p.classList.add('printMe');document.body.classList.add('printing','pay-printing');
   try{window.print();}finally{p.classList.remove('printMe');document.body.classList.remove('printing','pay-printing');}
 }
+

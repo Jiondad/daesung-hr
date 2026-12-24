@@ -108,7 +108,11 @@ async function certificateApply(){
   const form=add(p,'form');form.className='fields attendance-form';
   const kind=formField(form,'증명서 종류','select');certificateKinds.forEach(k=>option(kind,k));
   const date=formField(form,'신청일','input');date.type='date';date.value=todaySeoul();date.required=true;
-  const reason=formField(form,'용도 및 제출처','textarea');reason.parentElement.className='attendance-reason';reason.required=true;reason.maxLength=500;
+  const reason=formField(form,'사용용도','input');reason.required=true;reason.maxLength=130;
+  const destination=formField(form,'제출처','input');destination.required=true;destination.maxLength=90;
+  const work=formField(form,'업무내용 (ERP 미등록 시)','textarea');work.parentElement.className='attendance-reason';work.maxLength=180;
+  const addressLabel=add(form,'label','주소 기재');const address=add(addressLabel,'input');address.type='checkbox';
+  const birthLabel=add(form,'label','생년월일 기재');const birth=add(birthLabel,'input');birth.type='checkbox';
   const routeHost=add(form,'div');routeHost.className='route-preview';add(routeHost,'strong','결재선');
   const route=await routeDescription(routeHost);
   button(routeHost,'결재선 편집',()=>approvalRouteEditor('cert'));
@@ -116,7 +120,7 @@ async function certificateApply(){
   let key=crypto.randomUUID();form.oninput=()=>{key=crypto.randomUUID();};
   form.onsubmit=async event=>{
     event.preventDefault();submit.disabled=true;
-    try{await rpc('hr_submit_range',{p_key:key,p_kind:kind.value,p_dates:[date.value],p_description:reason.value.trim(),p_attendance:null});await portalNavigate('cert');get('message').textContent='증명서를 상신했습니다.';}
+    try{await rpc('hr_submit_range',{p_key:key,p_kind:kind.value,p_dates:[date.value],p_description:['주소 기재: '+(address.checked?'예':'아니오'),'생년월일 기재: '+(birth.checked?'예':'아니오'),'사용용도: '+reason.value.trim(),'제출처: '+destination.value.trim(),'업무내용: '+work.value.trim().replace(/\r?\n/g,' ')].join('\n'),p_attendance:null});await portalNavigate('cert');get('message').textContent='증명서를 상신했습니다.';}
     catch(e){get('message').textContent='증명서 신청 정보를 확인하세요.';}
     finally{submit.disabled=!route.length;}
   };
@@ -170,10 +174,25 @@ function renderDocumentTable(p,docs,refresh){
   }
 }
 async function printApprovedCertificate(id,refresh){
+  const origin=workspace.firstElementChild;
   const [c]=await rpc('hr_certificate',{p_id:id});
+  if(!origin?.isConnected)return;
   if(!c)throw Error('출력 권한을 확인하세요.');
+  let erp=null;
+  if(typeof erpReadCapabilities==='function'&&(await erpReadCapabilities()).certificate===true){
+    const result=await erpReadRequest('certificate',{document:id,active:()=>origin?.isConnected});
+    if(!origin?.isConnected)return;
+    if(result.state!=='ready'||result.data?.length!==1||result.data[0].employee_no!==c.employee_no)throw Error('ERP 인사정보를 확인하지 못했습니다. 발급하지 않습니다.');
+    erp=result.data[0];
+  }
+  if(!origin?.isConnected)return;
   const sheet=panel(c.kind);
-  for(const [label,value] of [['문서번호',c.document_no],['성명',c.name],['사번',c.employee_no],['입사일',c.hire_date],['퇴사일',c.termination_date],['용도 및 제출처',c.purpose],['최종승인일',c.approved_at?.slice(0,10)]])if(value)add(sheet,'p',label+'　'+value);
+  const purpose=c.purpose||'';
+  const lines=purpose.split('\n');
+  const structured=lines[0]?.startsWith('주소 기재: ')&&lines[1]?.startsWith('생년월일 기재: ');
+  const field=prefix=>lines.find(l=>l.startsWith(prefix))?.slice(prefix.length);
+  for(const [label,value] of [['문서번호',c.document_no],['성명',erp?erp.name:c.name],['사번',c.employee_no],['소속부서',erp?.department_name],['직위',erp?.position],['생년월일',erp?.birth_date],['주소',erp?.address],['입사일',erp?erp.hire_date:c.hire_date],['퇴사일',erp?erp.termination_date:c.termination_date],['업무내용',erp?.work_description||(structured?field('업무내용: '):null)],['사용용도',structured?field('사용용도: '):purpose],['제출처',structured?field('제출처: '):null],['발급일',todaySeoul()],['최종승인일',c.approved_at?.slice(0,10)]])if(value)add(sheet,'p',label+'　'+value);
   sheet.classList.add('printMe');document.body.classList.add('printing');
   try{window.print();}finally{document.body.classList.remove('printing');await refresh();}
 }
+
