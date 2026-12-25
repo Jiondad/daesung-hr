@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="../portal/retirement-settlement.css">
 <link rel="stylesheet" href="../portal/annual-opening.css">
 </head><body><header><div class="brand">대성스틸 · 테스트</div></header>
-<div class="layout"><aside><nav><button>근태신청</button></nav></aside><main><p id="message"></p><div id="workspace"></div></main></div>
+<div class="layout" id="portalLayout"><aside><nav><button>근태신청</button></nav></aside><main><p id="message"></p><div id="workspace"></div></main></div>
 <script>
 const workspace=document.getElementById('workspace');
 const portalSession={name:'테스트'};
@@ -28,7 +28,7 @@ async function request(path,opts){
  if(key==='hr_my_route_members') return {approvers:['1'],references:[]};
  if(key==='hr_my_approval_route')return ['1'];
  if(key==='hr_organization')return {employees:[{id:'1',name:'테스트 결재자'}]};
- if(key==='hr_workdays')return calendarDates(p.p_from,p.p_to).map(work_date=>({work_date,is_workday:true,label:'정상근무일'}));
+ if(key==='hr_workdays')return calendarDates(p.p_from,p.p_to).map(work_date=>({work_date,is_workday:work_date!=='2026-12-25',label:work_date==='2026-12-25'?'성탄절':'정상근무일'}));
  if(key==='hr_my_leave_application_capacity')return [{capacity_state:'ready',available_days:10,confirmed_balance:10,pending_days:0}];
  if(key==='hr_submit_range'){submitted.push(p);return {};}
  if(key==='hr_portal_documents')return [];
@@ -40,7 +40,8 @@ async function request(path,opts){
 const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
 const sameRow=(a,b)=>Math.abs(a.top-b.top)<1;
 async function verifyFrame(){
- const mobile=Number(new URLSearchParams(location.search).get('width'))<=720;
+ const width=Number(new URLSearchParams(location.search).get('width'));
+ const mobile=width<=720;
  await attendanceApply({draft:{kind:'연차휴가',from:'2026-12-24',to:'2026-12-24',reason:'테스트'}});
  const form=document.querySelector('.attendance-form');
  const [kind,from,to]=[...form.querySelectorAll(':scope > label')].slice(0,3).map(e=>e.getBoundingClientRect());
@@ -96,6 +97,24 @@ async function verifyFrame(){
  assert(!document.querySelector('.attendance-reason-presets'),'certificate form was changed');
  const [certKind,certDate]=[...document.querySelector('.attendance-form').querySelectorAll(':scope > label')].map(e=>e.getBoundingClientRect());
  assert(sameRow(certKind,certDate),'certificate layout changed');
+ // A holiday keeps the date options visible, matching the reported short form.
+ await attendanceApply({draft:{kind:'연차휴가',from:'2026-12-25',to:'2026-12-25',reason:''}});
+ const layout=get('portalLayout'),root=document.scrollingElement;
+ if(width<=800){
+   assert(getComputedStyle(layout).minHeight==='0px','mobile layout retains viewport minimum height');
+   assert(layout.getBoundingClientRect().bottom<innerHeight-1,'short layout artificially fills the viewport');
+   assert(root.scrollHeight<=innerHeight+1,'short attendance page scrolls into empty space');
+   scrollTo(0,1000);assert(scrollY===0,'short attendance page moves vertically');
+   // A shorter viewport (for example with the keyboard open) must still scroll to the submit button.
+   const frame=window.frameElement;frame.style.height='300px';
+   await new Promise(r=>setTimeout(r,25));
+   assert(innerHeight===300&&root.scrollHeight>innerHeight,'overflowing attendance content cannot scroll');
+   scrollTo(0,root.scrollHeight);
+   assert(scrollY>0&&document.querySelector('.attendance-form > button').getBoundingClientRect().bottom<=innerHeight+1,'submit button unreachable when content overflows');
+   frame.style.height='900px';scrollTo(0,0);
+ }else{
+   assert(parseFloat(getComputedStyle(layout).minHeight)>=innerHeight-53,'desktop layout minimum height changed');
+ }
 }
 (async()=>{
  try{

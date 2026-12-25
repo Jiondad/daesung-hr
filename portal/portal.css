@@ -210,3 +210,8 @@ header .portal-brand>strong,header .portal-brand>.brand-title{white-space:nowrap
   header .portal-brand>strong{font-size:15px}
   header .portal-brand>.brand-title{font-size:13px}
 }
+
+/* On mobile the large viewport (100vh) must not force empty vertical scrolling. */
+@media screen and (max-width:800px){
+  #portalLayout{min-height:0}
+}
