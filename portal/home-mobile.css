@@ -30,3 +30,11 @@
   .module.home-module .home-list-heading h2{font-size:14px}
   .module.home-module .home-list-row{min-height:37px;padding:6px 0}
 }
+
+/* Recent notice titles wrap within the card; keep the date and chevron visible. */
+@media screen and (max-width:800px){
+  .home-module .home-list-wide .home-list-label{
+    white-space:normal;overflow-wrap:anywhere;word-break:keep-all;
+    overflow:visible;text-overflow:clip;line-height:1.45
+  }
+}

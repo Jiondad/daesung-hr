@@ -1,6 +1,6 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Home mobile layout test</title>
 <link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/home-mobile.css">
-</head><body><header><div class="brand"><i class="mark"></i><strong>대성스틸</strong><span>임직원 마이홈</span><button class="account-control" type="button"><span class="account-glyph"></span></button></div></header>
+</head><body><header><div class="brand portal-brand"><img class="brand-logo" src="../portal/daesung_logo.webp" alt="" width="590" height="275"><strong>대성스틸</strong><span class="brand-title">임직원 마이홈</span><button class="account-control" type="button"><span class="account-glyph"></span></button></div></header>
 <div class="layout" id="portalLayout"><aside><nav><button class="active">마이홈</button><button>연차현황</button><button>근태현황</button><button>근태신청</button><button>전자결재함</button></nav></aside><main><p id="message"></p><div id="workspace"></div></main></div>
 <script>
 const conf=new URLSearchParams(location.search),child=conf.has('child');
@@ -11,14 +11,18 @@ function add(p,t,v){const e=document.createElement(t);e.textContent=v||'';p.appe
 function panel(title){const w=get('workspace');w.replaceChildren();const p=add(w,'section');p.className='module';add(p,'h1',title);return p;}
 function button(p,t,fn){const e=add(p,'button',t);e.type='button';e.onclick=fn;return e;}
 const leaveValue=n=>n==null?'미등록':n+'일';
-let clicked=[];
-function portalNavigate(id,opt){clicked.push(id);}
+let clicked=[],navOptions=[];
+function portalNavigate(id,opt){clicked.push(id);navOptions.push(opt);}
 async function rpc(n){
   if(conf.has('fail'))throw Error('synthetic response failure');
   if(n==='hr_my_leave')return [{opening:25,balance:10}];
   if(n==='hr_reference_unread')return 2;
   if(n==='hr_portal_documents')return [{is_owner:true,category:'근태',kind:'연차휴가',status:'진행',work_dates:['2026-12-23'],can_decide:true}];
-  if(n==='hr_notices')return [{id:'notice',title:'테스트 공지',published_at:'2026-12-22',is_read:false}];
+  if(n==='hr_notices')return [
+    {id:'long-notice',title:'[공고] 개정 취업규칙 변경신고 수리 완료 및 시행·비치 안내',published_at:'2026-12-24',is_read:true},
+    {id:'unbroken-notice',title:'공백없는아주긴공지제목'.repeat(12),published_at:'2026-12-23',is_read:false},
+    {id:'short-notice',title:'테스트 공지',published_at:'2026-12-22',is_read:false}
+  ];
   return [];
 }
 function assert(x,s){if(!x)throw Error(s);}
@@ -57,6 +61,22 @@ async function testChild(){
   assert(clicked.join(',')==='leave,attendance,inbox','whole card navigation');
   assert(document.querySelector('.home-work-grid'),'work lists missing');
   if(!conf.has('fail'))assert([...document.querySelectorAll('.home-list-row')].some(r=>r.textContent.includes('미확인 참조 알림')&&r.textContent.includes('2건')),'reference count missing');
+  assert(document.documentElement.scrollWidth<=innerWidth+1,'Whole-page horizontal overflow: '+document.documentElement.scrollWidth+' > '+innerWidth);
+  if(!conf.has('fail')){
+    const noticePanel=document.querySelector('.home-list-wide'),rows=[...noticePanel.querySelectorAll('.home-list-row')];
+    assert(rows.length===3,'Recent notices missing');
+    const panelRect=noticePanel.getBoundingClientRect();
+    for(const row of rows){
+      const rb=row.getBoundingClientRect(),label=row.querySelector('.home-list-label'),meta=row.querySelector('.home-list-meta');
+      assert(rb.left>=panelRect.left-1&&rb.right<=panelRect.right+1&&row.scrollWidth<=row.clientWidth+2,'Notice row extends beyond card at '+requested+'px');
+      assert(label.getBoundingClientRect().right<=meta.getBoundingClientRect().left+1&&meta.getBoundingClientRect().right<=rb.right+1,'Notice title/date overlapping or outside row');
+      assert(meta.scrollWidth<=meta.clientWidth+1&&/2026-12-2[234]/.test(meta.textContent),'Notice date clipped or missing');
+      if(requested<=800)assert(label.scrollWidth<=label.clientWidth+2&&getComputedStyle(label).whiteSpace==='normal','Mobile notice title clipped or unwrapped');
+    }
+    if(requested<=430)assert(rows[0].querySelector('.home-list-label').getBoundingClientRect().height>20,'Actual long notice title should wrap');
+    if(requested<=800)assert(rows[1].querySelector('.home-list-label').getBoundingClientRect().height>30,'Unbroken long notice should wrap');
+    rows[0].click();assert(clicked.at(-1)==='news'&&navOptions.at(-1)?.noticeId==='long-notice','Notice click must open the detail');
+  }
   document.body.dataset.homeTest='PASS';document.body.dataset.measures=requested+'px: '+bounds.map(b=>Math.round(b.height)).join('/')+'px, total '+Math.round(overview.getBoundingClientRect().height)+'px';
 }
 if(child){testChild().catch(e=>{document.body.dataset.homeTest='FAIL';document.body.dataset.testError=e.message;});}
