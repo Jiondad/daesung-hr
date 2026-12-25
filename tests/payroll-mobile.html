@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mobile payroll reading view regression</title>
+<link rel="stylesheet" href="../portal/push.css"><link rel="stylesheet" href="../portal/account-menu.css"><link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/home-mobile.css"><link rel="stylesheet" href="../portal/pay.css">
+</head><body><header><div class="brand portal-brand"><img class="brand-logo" src="../portal/daesung_logo.webp" alt=""><strong>대성스틸</strong><span class="brand-title">임직원 마이홈</span></div></header>
+<div id="portalLayout" class="layout"><aside><nav><button>급여명세서</button></nav></aside><main><div id="workspace"></div></main></div>
+<script>
+const workspace=document.getElementById('workspace');
+const portalSession={employee_no:'000000',name:'테스트 사원'};
+function add(parent,tag,value){const el=document.createElement(tag);el.textContent=value||'';parent.append(el);return el;}
+function panel(title){workspace.replaceChildren();const p=add(workspace,'section');p.className='module';add(p,'h1',title);return p;}
+function button(parent,label,action){const b=add(parent,'button',label);b.type='button';b.onclick=action;return b;}
+let statements=[];
+async function rpc(name){if(name==='hr_my_pay_a4')return statements;throw Error(name);}
+async function list(name){if(name==='hr_pay_rate_sets')return [rates];throw Error(name);}
+function todaySeoul(){return '2000-02-01';}
+</script><script src="../portal/pay-rates.js"></script><script src="../portal/pay.js"></script>
+<script>
+const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+const rates=Object.fromEntries(payRateFields.map(([k])=>[k,1]));rates.effective_from='2000-01-01';
+const detail={pay_month:'2000-01',department_name:'테스트부서',birth_date:'2000-01-01',opening_leave:15,used_leave:0.5,remaining_leave:14.5,work_days:20,work_hours:160,overtime_hours:8,overnight_hours:0,night_hours:0,special_15_hours:1,special_20_hours:2,special_25_hours:0,absence_unpaid_days:0,late_early_out:'0 / 0 / 0',gross_pay:3450000,taxable_total:3450000,nontaxable_total:0,deduction_total:450000};
+const statement={pay_date:'2000-02-01',statement_details:detail,earnings:payEarnings.slice(0,-1).map((label,i)=>({label,amount:i===0?2750000:i===4?700000:0,basis:i>=4&&i<=9?'시간 × 기준 시급 × 비율':''})),deductions:payDeductions.map((label,i)=>({label,amount:i===0?450000:0,basis:i<6?'기준 금액 × 비율':''})),net_pay:3000000,formula_rates:rates};
+const second={...statement,pay_date:'2000-03-01',statement_details:{...detail,pay_month:'2000-02',gross_pay:4450000,taxable_total:4450000},earnings:statement.earnings.map((item,i)=>i===0?{...item,amount:3750000}:item),net_pay:4000000};
+function verifyGeometry(mobile){
+ const p=workspace.querySelector('.pay-module'),sheet=p.querySelector('.pay-sheet'),preview=p.querySelector('.pay-preview'),person=sheet.querySelector('.pay-person'),net=sheet.querySelector('.pay-net'),totals=sheet.querySelector('.pay-totals'),tables=sheet.querySelector('.pay-tables'),blocks=tables.children,formulas=sheet.querySelector('.pay-formulas'),attendance=sheet.querySelector('.pay-attendance');
+ const rect=el=>el.getBoundingClientRect();
+ assert(sheet.querySelectorAll('.pay-table-block tbody tr').length===32,'earnings/deductions rows missing');
+ assert(sheet.querySelectorAll('.pay-formulas tbody tr').length===12,'calculation formulas missing');
+ assert(sheet.querySelectorAll('.pay-person>div').length===4&&sheet.querySelectorAll('.pay-attendance>div').length===10&&sheet.querySelectorAll('.pay-leave>div').length===3&&sheet.querySelectorAll('.pay-totals>div').length===4,'metadata missing');
+ assert(document.scrollingElement.scrollWidth<=innerWidth+1,'page scrolls horizontally');
+ assert(preview.scrollWidth<=preview.clientWidth+1,'preview scrolls horizontally');
+ assert(sheet.scrollWidth<=sheet.clientWidth+1,'statement overflows');
+ for(const table of sheet.querySelectorAll('table'))assert(rect(table).left>=rect(sheet).left-1&&rect(table).right<=rect(sheet).right+1,'table extends past statement');
+ if(mobile){
+  assert(getComputedStyle(sheet).minWidth==='0px','mobile still has forced desktop width');
+  assert(rect(blocks[1]).top>=rect(blocks[0]).bottom,'earnings and deductions still side by side');
+  assert(rect(formulas.children[1]).top>=rect(formulas.children[0]).bottom,'formulas still side by side');
+  assert(rect(person).bottom<=rect(net).top&&rect(net).bottom<=rect(totals).top&&rect(totals).bottom<=rect(tables).top&&rect(tables).bottom<=rect(attendance).top,'summary or detail order incorrect');
+  assert(net.querySelector('strong')&&parseFloat(getComputedStyle(net.querySelector('strong')).fontSize)>=20,'net pay not emphasized');
+  assert(parseFloat(getComputedStyle(blocks[0].querySelector('td')).fontSize)>=13,'small mobile detail text');
+  assert(rect(sheet).bottom>innerHeight&&document.scrollingElement.scrollHeight>innerHeight,'long statement cannot scroll');
+ }else{
+  assert(Math.abs(rect(blocks[0]).top-rect(blocks[1]).top)<1&&rect(blocks[0]).right<=rect(blocks[1]).left,'desktop payment layout changed');
+  assert(rect(net).top>=rect(tables).bottom,'desktop summary order changed');
+  assert(getComputedStyle(sheet).display!=='flex','desktop A4 reading view changed');
+ }
+}
+async function verifyFrame(){
+ const mobile=Number(new URLSearchParams(location.search).get('width'))<=800;
+ statements=[statement,second];await payroll();
+ const p=workspace.querySelector('.pay-module'),select=p.querySelector('.pay-controls select');
+ assert(select.options.length===2,'payment date selection missing');
+ let sheet=p.querySelector('.pay-sheet');
+ assert(sheet.querySelector('.pay-net strong').textContent==='3,000,000 원','first statement amount incorrect');
+ assert(sheet.querySelector('.pay-table-block tr:last-child td:last-child').textContent==='—','missing amount became zero');
+ assert([...sheet.querySelectorAll('.pay-table-block td:last-child')].some(td=>td.textContent==='0'),'zero amount missing');
+ await sheet.querySelector('img').decode();
+ verifyGeometry(mobile);
+ select.value='1';select.dispatchEvent(new Event('change'));sheet=p.querySelector('.pay-sheet');
+ assert(sheet.querySelector('.pay-net strong').textContent==='4,000,000 원'&&sheet.querySelector('.pay-title p').textContent.includes('2000-02'),'payment selection failed');
+ verifyGeometry(mobile);
+ let printed=0;window.print=()=>{assert(document.body.classList.contains('pay-printing')&&p.classList.contains('printMe'),'print mode absent');printed++;};
+ await p.querySelector('.pay-controls button').onclick();
+ assert(printed===1&&!document.body.classList.contains('pay-printing')&&!p.classList.contains('printMe'),'print action or cleanup changed');
+ statements=[];await payroll();
+ sheet=workspace.querySelector('.pay-sheet');
+ assert(sheet.querySelector('.pay-document-state').textContent.includes('양식 미리보기')&&sheet.querySelector('.pay-net strong').textContent==='—','empty preview misrepresented');
+ await sheet.querySelector('img').decode();
+ verifyGeometry(mobile);
+}
+(async()=>{try{
+ if(new URLSearchParams(location.search).has('width')){await verifyFrame();document.body.dataset.result='PASS';return;}
+ document.body.replaceChildren();
+ for(const width of [320,360,390,430,720,800,1280]){
+  const frame=document.createElement('iframe');frame.style.cssText='display:block;border:0;width:'+width+'px;height:844px';
+  const loaded=new Promise(resolve=>frame.onload=resolve);
+  frame.src=location.pathname+'?width='+width;document.body.append(frame);await loaded;
+  for(let i=0;i<150&&!frame.contentDocument.body.dataset.result;i++)await new Promise(r=>setTimeout(r,25));
+  const body=frame.contentDocument.body;assert(body.dataset.result==='PASS',width+'px: '+(body.dataset.error||'no result'));frame.remove();
+ }
+ document.body.dataset.mobilePayroll='PASS';
+}catch(e){document.body.dataset.result='FAIL';document.body.dataset.error=e.message;}})();
+</script></body></html>

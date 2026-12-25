@@ -58,11 +58,53 @@
 .pay-rate-fixed{padding:7px 0;font-size:12px;border-top:1px solid #e5ebed}
 .pay-rate-actions{display:flex;justify-content:flex-end}
 .pay-rate-module>h2{margin-top:16px}
-@media screen and (max-width:700px){
- .pay-sheet{min-width:580px;padding:13px 15px}
- .pay-rate-grid{grid-template-columns:1fr}
- .pay-controls{align-items:center}
+/* A responsive reading view uses the same statement data and markup.
+   Keep A4 and desktop formatting independent of these screen-only rules. */
+@media screen and (max-width:800px){
+ .module.pay-module{width:100%;min-width:0;padding:0}
+ .pay-module .pay-controls{gap:7px;align-items:flex-end;margin:10px 0}
+ .pay-module .pay-controls>p{flex:1 1 100%;margin:0;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+ .pay-module .pay-controls label{display:grid;gap:3px;flex:1 1 160px;min-width:0;font-size:12px}
+ .pay-module .pay-controls select{width:100%;min-width:0;min-height:38px;height:38px;font-size:13px}
+ .pay-module .pay-controls button{flex:0 0 auto;min-height:38px;height:38px;margin:0 0 0 auto;padding:4px 10px;white-space:nowrap}
+ .pay-module .pay-preview{min-width:0;padding:0;overflow:visible}
+ .pay-module .pay-sheet{display:flex;flex-direction:column;width:100%;min-width:0;max-width:none;padding:12px;margin:0;border-radius:7px;font-size:13px;line-height:1.45}
+ /* Identity and take-home pay first, then the monetary details, leave and attendance. */
+ .pay-sheet .pay-heading{order:-6;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:0 0 10px;margin:0 0 8px}
+ .pay-sheet .pay-brand{grid-column:1;grid-row:1;gap:5px;font-size:11px}
+ .pay-sheet .pay-brand>.pay-brand-logo{width:min(58px,38%)}
+ .pay-sheet .pay-brand>strong{white-space:normal;overflow-wrap:anywhere}
+ .pay-sheet .pay-document-state{grid-column:2;grid-row:1;max-width:108px;font-size:10px;line-height:1.3}
+ .pay-sheet .pay-title{grid-column:1/-1;grid-row:2;text-align:left}
+ .pay-sheet .pay-title h2{font-size:22px;margin:0 0 3px}
+ .pay-sheet .pay-title p{font-size:12px}
+ .pay-sheet .pay-person{order:-5}
+ .pay-sheet .pay-net{order:-4;margin:5px 0 7px;padding:12px 13px;border:0;border-radius:6px;background:#19584e;color:#fff;gap:8px}
+ .pay-sheet .pay-net span{flex-shrink:0;font-size:13px}
+ .pay-sheet .pay-net strong{min-width:0;text-align:right;overflow-wrap:anywhere;font-size:clamp(20px,6vw,26px);line-height:1.2}
+ .pay-sheet .pay-totals{order:-3;margin:0 0 9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pay-sheet .pay-section-bar{order:-2}
+ .pay-sheet .pay-tables{order:-1;margin:0 0 12px}
+ .pay-sheet .pay-meta{border-radius:5px;overflow:hidden;gap:1px}
+ .pay-sheet .pay-person,.pay-sheet .pay-attendance{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pay-sheet .pay-meta>div{flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px}
+ .pay-sheet .pay-meta>div>span{font-size:11.5px;overflow-wrap:anywhere}
+ .pay-sheet .pay-meta>div>strong{max-width:100%;align-self:flex-end;text-align:right;font-size:13px;font-weight:500}
+ .pay-sheet .pay-leave>div{padding:6px}
+ .pay-sheet .pay-attendance>div:last-child{grid-column:1/-1}
+ .pay-sheet .pay-section-heading,.pay-sheet .pay-section-bar h3{font-size:14px;margin:8px 0 5px;line-height:1.4}
+ .pay-sheet .pay-tables,.pay-sheet .pay-formulas{grid-template-columns:minmax(0,1fr);gap:9px}
+ .pay-sheet .pay-tables>div,.pay-sheet .pay-formulas>div{min-width:0}
+ .pay-sheet .pay-table-block h3{font-size:13px;padding:7px 8px}
+ .pay-sheet table{font-size:13px;line-height:1.4}
+ .pay-sheet table th,.pay-sheet table td{padding:6px 8px;overflow-wrap:anywhere;word-break:normal}
+ .pay-sheet .pay-table-block td:last-child,.pay-sheet .pay-table-block th:last-child{width:43%;white-space:normal;font-weight:500}
+ .pay-sheet .pay-source-basis{font-size:11px;line-height:1.35;margin-top:2px}
+ .pay-sheet .pay-formulas table td{font-size:12px}
+ .pay-sheet .pay-formulas table td:first-child,.pay-sheet .pay-formulas table th:first-child{width:34%}
+ .pay-sheet .pay-notes p{font-size:11px;line-height:1.45;overflow-wrap:anywhere}
 }
+@media screen and (max-width:700px){.pay-rate-grid{grid-template-columns:1fr}}
 /* Use the available page height for a more readable, balanced printed statement. */
 @page payroll {size:A4 portrait;margin:12mm 8mm 10mm}
 @media print{
