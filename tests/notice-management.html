@@ -44,6 +44,23 @@ const findButton=label=>[...document.querySelectorAll('#workspace button')].find
 const tick=()=>new Promise(r=>setTimeout(r,30));
 async function until(condition,label){for(let i=0;i<25;i++){if(condition())return;await tick();}throw Error(label);}
 function fill(title,body){document.querySelector('.notice-editor input').value=title;document.querySelector('.notice-editor textarea').value=body;}
+function verifyNoticeHeader(hasFile){
+  const header=document.querySelector('.notice-full-header'),title=header.querySelector('h2'),meta=header.querySelector('.notice-full-meta'),spans=[...meta.querySelectorAll(':scope > span')];
+  assert(spans.length===(hasFile?2:1)&&spans[0].textContent.includes('등록일')&&(!hasFile||spans[1].textContent==='첨부 1개'),'notice metadata missing');
+  const luminance=color=>{
+    const rgb=color.match(/[\d.]+/g).slice(0,3).map(v=>Number(v)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+    return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2];
+  };
+  const background=luminance(getComputedStyle(header).backgroundColor);
+  for(const span of spans){
+    const style=getComputedStyle(span),foreground=luminance(style.color);
+    const contrast=(Math.max(background,foreground)+0.05)/(Math.min(background,foreground)+0.05);
+    assert(contrast>=7,'notice metadata contrast below 7:1');
+    assert(parseFloat(style.fontSize)>=13&&Number(style.fontWeight)>=400,'notice metadata font too small or thin');
+    assert(span.getBoundingClientRect().right<=header.getBoundingClientRect().right,'notice metadata overflows header');
+  }
+  assert(Math.abs(meta.getBoundingClientRect().left-title.getBoundingClientRect().left)<=1,'notice title and metadata alignment');
+}
 async function test(){
   await renderNotices();assert(findButton('공지 등록')&&document.querySelector('.notice-empty'),'empty admin entry');
   findButton('공지 등록').click();fill('공지 시험','첫 줄\n두 번째 줄 <b>문자 그대로</b>');
@@ -51,6 +68,7 @@ async function test(){
   findButton('등록').click();await until(()=>get('message').textContent==='공지를 등록했습니다.','create');
   assert(uploaded===1&&files.length===1&&document.querySelector('.notice-file-list').textContent.includes(noticeExpiry(files[0].expires_at)),'file saved and deletion date');
   assert(items.length===1&&items[0].title==='공지 시험','create persisted');
+  verifyNoticeHeader(true);
   assert(document.querySelector('.notice-body').textContent.includes('<b>문자 그대로</b>')&&!document.querySelector('.notice-body b'),'plain text rendering');
   findButton('목록').click();await until(()=>document.querySelector('.notice-list-row'),'return list');
   assert(!document.querySelector('.notice-body')&&!document.querySelector('details')&&document.querySelector('.notice-list-date').textContent==='2026-12-23','list title and right date only');
@@ -62,6 +80,7 @@ async function test(){
   assert(!findButton('공지 등록')&&!findButton('수정')&&!findButton('삭제'),'employee read-only controls');
   document.querySelector('.notice-title-link').click();await until(()=>items[0].is_read,'read receipt');
   assert(readCalls>0,'read receipt call');
+  verifyNoticeHeader(true);
   findButton('fixture.pdf').click();await until(()=>downloaded===files[0].id,'employee file download');
   const home=add(workspace,'div');dashboardNoticeList(home,await rpc('hr_notices'));
   assert(home.textContent.includes('수정 시험'),'home notice linked');
@@ -78,6 +97,7 @@ async function test(){
   assert(items.length===0&&document.querySelector('.notice-empty'),'remove hidden');
   findButton('공지 등록').click();fill('중요 공지','필독');document.querySelector('.notice-important-option input').checked=true;findButton('등록').click();await until(()=>get('message').textContent.includes('전체 알림 요청 2개 기기'),'important broadcast requested');
   assert(items[0].is_important&&document.querySelector('.notice-full .notice-important'),'important detail badge');
+  verifyNoticeHeader(false);
   findButton('목록').click();await until(()=>document.querySelector('.notice-list-row'),'important list');assert(document.querySelector('.notice-list-row .notice-important'),'important list badge');assert(document.documentElement.scrollWidth<=innerWidth+2,'mobile list fits');
   document.body.dataset.noticeTest='PASS';
 }

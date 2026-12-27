@@ -28,9 +28,11 @@
 .notice-important{background:#f9ead8;color:#915515}
 .notice-unread{background:#e4f0eb;color:#176257}
 .notice-full{border-top:1px solid var(--line)}
-.notice-full-header{padding:15px 0 12px;border-bottom:1px solid var(--line)}
+.notice-full-header{padding:15px 16px 12px;border-bottom:1px solid var(--line)}
+/* The global header is dark; reset its nested div margins and use high-contrast metadata. */
+.notice-full-header>.notice-badges,.notice-full-header>.notice-full-meta{width:auto;margin:0}
 .notice-full-header h2{font-size:19px;font-weight:500;line-height:1.45;margin:5px 0 10px;overflow-wrap:anywhere}
-.notice-full-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.notice-full-meta{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;color:#dcebec;font-size:13px;font-weight:400;line-height:1.5;font-variant-numeric:tabular-nums}
 .notice-full-meta .notice-actions{margin-left:auto}
 .notice-module .notice-body{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font-size:14px;min-height:96px;margin:20px 0;line-height:1.8}
 .notice-editor .notice-important-option{display:flex;align-items:center;gap:7px;color:var(--ink);font-size:13px}
