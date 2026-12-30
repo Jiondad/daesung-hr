@@ -91,3 +91,13 @@
  .certificate-sheet:has([data-long]) .certificate-date{margin:5mm 0 4mm}
  .certificate-sheet:has([data-long]) .certificate-reference{margin-top:4mm;padding-top:2mm}
 }
+.certificate-apply-form .certificate-wide-field{grid-column:1/-1;min-width:0;margin:0}
+.certificate-apply-form .certificate-wide-field input,.certificate-apply-form .certificate-wide-field textarea{width:100%;max-width:100%;min-width:0}
+.certificate-detail-dialog{max-width:580px;width:calc(100% - 28px);padding:18px 20px;box-sizing:border-box}
+.certificate-detail-dialog h2{margin:0 0 14px;font-size:18px}
+.certificate-detail-fields{display:grid;grid-template-columns:minmax(85px,26%) minmax(0,1fr);margin:0;border-top:1px solid var(--line)}
+.certificate-detail-fields dt,.certificate-detail-fields dd{margin:0;padding:8px 9px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.certificate-detail-fields dt{background:#f2f6f5;color:#264a45;font-weight:500}
+.certificate-detail-fields dd{white-space:pre-wrap}
+.certificate-detail-note{font-size:12px;color:#79551b}
+.certificate-detail-actions{display:flex;justify-content:flex-end;margin-top:15px}

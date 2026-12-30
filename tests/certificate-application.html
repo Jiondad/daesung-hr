@@ -1,0 +1,44 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Certificate application regression</title>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/document-list.css"><link rel="stylesheet" href="../portal/certificate.css">
+</head><body><header>포털</header><div class="layout"><aside>메뉴</aside><main><p id="message"></p><div id="workspace"></div></main></div>
+<script src="../portal/portal.js"></script><script src="../js/modules/date-range.js"></script><script src="../portal/documents.js"></script>
+<script>
+let portalSession={id:'fixture-owner',name:'가상 사원'},submitted=null,navigated=null,detailCalls=0;
+const application={birth_date:'1990-01-01',address:'가상 주소 1층',duties:'가상 직무',department_name:'가상 부서',position_name:'사원'};
+const doc={id:'fixture-id',kind:'재직증명서',category:'재직증명서',owner_name:'가상 사원',owner_no:'000101',work_dates:['2026-12-30'],description:'제출용',status:'진행',can_decide:true};
+request=async(path,opts={})=>{
+ const body=JSON.parse(opts.body||'{}');
+ if(path.endsWith('/hr_my_approval_route'))return ['approver'];
+ if(path.endsWith('/hr_organization'))return {employees:[{id:'approver',name:'가상 결재자'}]};
+ if(path.endsWith('/hr_portal_documents'))return [];
+ if(path.endsWith('/hr_submit_certificate')){submitted=body;return 'fixture-id';}
+ if(path.endsWith('/hr_certificate_application')){if(body.p_id!=='fixture-id')throw Error('wrong detail id');detailCalls++;return [application];}
+ throw Error('Unexpected request '+path);
+};
+async function portalNavigate(where){navigated=where;}
+function assert(v,msg){if(!v)throw Error(msg);}
+async function until(fn){for(let i=0;i<40;i++){if(fn())return;await new Promise(r=>setTimeout(r,25));}throw Error('timeout');}
+async function go(){
+ await certificateApply();
+ const form=document.querySelector('.certificate-apply-form');
+ assert(form&&form.elements.birth_date.required&&form.elements.address.required,'required input missing');
+ assert(!form.elements.duties.required,'optional duty cannot be omitted');
+ assert(form.elements.birth_date.type==='date','date type missing');
+ assert(!form.checkValidity(),'blank details accepted');
+ form.elements.birth_date.value=application.birth_date;form.elements.address.value=application.address;form.elements.duties.value=application.duties;form.elements.purpose.value='제출용';
+ assert(form.checkValidity(),'valid details rejected');
+ assert(document.documentElement.scrollWidth<=innerWidth+2,'application overflow');
+ form.dispatchEvent(new Event('input',{bubbles:true}));form.requestSubmit();
+ await until(()=>submitted&&navigated==='cert');
+ assert(submitted.p_birth_date===application.birth_date&&submitted.p_address===application.address&&submitted.p_duties===application.duties&&submitted.p_purpose==='제출용','submitted data lost');
+ const p=panel('전자결재함');renderDocumentTable(p,[doc],async()=>{});
+ const btn=p.querySelector('[data-document-action="details"]');assert(btn,'approval detail action absent');btn.click();
+ await until(()=>document.querySelector('.certificate-detail-dialog[open]'));
+ const dialog=document.querySelector('.certificate-detail-dialog');
+ assert(dialog.textContent.includes(application.address)&&dialog.textContent.includes(application.duties)&&dialog.textContent.includes('1990. 01. 01'),'approved reviewer details absent');
+ assert(detailCalls===1,'unexpected detail request count');
+ dialog.querySelector('button').click();await until(()=>!document.querySelector('.certificate-detail-dialog'));
+ document.body.dataset.certificateApplicationTest='PASS';
+}
+go().catch(e=>{document.body.dataset.certificateApplicationTest='FAIL';document.body.dataset.testError=e.message;});
+</script></body></html>

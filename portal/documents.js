@@ -158,10 +158,13 @@ async function attendanceApply({draft=null}={}){
 }
 async function certificateApply(){
   const p=panel('제증명서');p.classList.add('documents-module');
-  const form=add(p,'form');form.className='fields attendance-form';
-  const kind=formField(form,'증명서 종류','select');certificateKinds.forEach(k=>option(kind,k));
-  const date=formField(form,'신청일','input');date.type='date';date.value=todaySeoul();date.required=true;
-  const reason=formField(form,'용도 및 제출처','textarea');reason.parentElement.className='attendance-reason';reason.required=true;reason.maxLength=500;
+  const form=add(p,'form');form.className='fields attendance-form certificate-apply-form';
+  const kind=formField(form,'증명서 종류','select');kind.name='certificate_kind';certificateKinds.forEach(k=>option(kind,k));
+  const date=formField(form,'신청일','input');date.type='date';date.name='request_date';date.value=todaySeoul();date.required=true;
+  const birth=formField(form,'생년월일','input');birth.type='date';birth.name='birth_date';birth.min='1900-01-01';birth.max=todaySeoul();birth.required=true;birth.autocomplete='bday';
+  const address=formField(form,'주소','input');address.type='text';address.name='address';address.required=true;address.maxLength=300;address.autocomplete='street-address';address.parentElement.className='certificate-wide-field';address.placeholder='도로명 주소 및 상세주소';
+  const duties=formField(form,'직무내용 (선택)','textarea');duties.name='duties';duties.rows=2;duties.maxLength=300;duties.parentElement.className='certificate-wide-field';duties.placeholder='담당 업무 · 제출처에서 요구하는 경우 입력';
+  const reason=formField(form,'용도 및 제출처','textarea');reason.name='purpose';reason.parentElement.className='attendance-reason';reason.required=true;reason.maxLength=500;reason.rows=2;
   const routeHost=add(form,'div');routeHost.className='route-preview';add(routeHost,'strong','결재선');
   const route=await routeDescription(routeHost);
   button(routeHost,'결재선 편집',()=>approvalRouteEditor('cert'));
@@ -169,8 +172,8 @@ async function certificateApply(){
   let key=crypto.randomUUID();form.oninput=()=>{key=crypto.randomUUID();};
   form.onsubmit=async event=>{
     event.preventDefault();submit.disabled=true;
-    try{await rpc('hr_submit_range',{p_key:key,p_kind:kind.value,p_dates:[date.value],p_description:reason.value.trim(),p_attendance:null});await portalNavigate('cert');get('message').textContent='증명서를 상신했습니다.';}
-    catch(e){get('message').textContent='증명서 신청 정보를 확인하세요.';}
+    try{await rpc('hr_submit_certificate',{p_key:key,p_kind:kind.value,p_date:date.value,p_purpose:reason.value.trim(),p_birth_date:birth.value,p_address:address.value.trim(),p_duties:duties.value.trim()||null});await portalNavigate('cert');get('message').textContent='증명서를 상신했습니다.';}
+    catch(e){get('message').textContent='상신하지 못했습니다. 결재선과 생년월일·주소·용도를 확인해 주세요.';}
     finally{submit.disabled=!route.length;}
   };
   add(p,'h2','내 발급 신청');
@@ -220,6 +223,7 @@ function renderDocumentTable(p,docs,refresh){
       await rpc('hr_cancel_request',{p_id:d.id,p_reason:reason.trim()});await refresh();
     }).dataset.documentAction='cancel';
     if(d.can_print)button(actions,'출력',()=>printApprovedCertificate(d.id,refresh)).dataset.documentAction='print';
+    if(certificateKinds.includes(d.category)&&(d.can_decide||d.is_owner&&!d.can_print))button(actions,'상세',()=>showCertificateApplication(d)).dataset.documentAction='details';
   }
 }
 /* Certificates use approved owner-only source data. Missing ERP fields remain blank
@@ -307,9 +311,9 @@ function renderCertificateSheet(host,c,details={}){
   return root;
 }
 async function printApprovedCertificate(id,refresh){
-  const [c]=await rpc('hr_certificate',{p_id:id});
+  const [c]=await rpc('hr_certificate_v2',{p_id:id});
   if(!c)throw Error('출력 권한을 확인하세요.');
-  const details=await certificateOrganization();
+  const details=c.department_name&&c.position_name?{}:await certificateOrganization();
   const sheet=panel(c.kind);sheet.classList.add('certificate-module','printMe');
   const tools=add(sheet,'div');tools.className='certificate-tools';
   button(tools,'목록으로',refresh).className='alt';
@@ -325,4 +329,18 @@ async function printApprovedCertificate(id,refresh){
   const note=add(sheet,'p',absent.length?'미등록·미연계 항목('+absent.join(', ')+')은 — 로 표시됩니다. 대외 제출 전 정보 확인 및 회사 직인 날인이 필요합니다.':'대외 제출 전 회사 직인 날인이 필요합니다.');
   note.className='certificate-preview-note';note.setAttribute('role','status');
   renderCertificateSheet(sheet,c,details);
+}
+
+async function showCertificateApplication(doc){
+  const [c]=await rpc('hr_certificate_application',{p_id:doc.id});
+  const dialog=document.createElement('dialog');dialog.className='certificate-detail-dialog';
+  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  add(dialog,'h2',doc.kind+' 신청 상세');
+  const fields=add(dialog,'dl');fields.className='certificate-detail-fields';
+  const rows=[['신청자',doc.owner_name],['생년월일',c?certificateDateLabel(c.birth_date):null],['주소',c?.address],['소속',c?.department_name],['직급',c?.position_name],['직무내용',c?.duties],['용도 및 제출처',doc.description]];
+  for(const [label,value] of rows){add(fields,'dt',label);add(fields,'dd',certificateText(value));}
+  if(!c)add(dialog,'p','이전 신청 건은 추가 인적사항이 등록되지 않았습니다.').className='certificate-detail-note';
+  const tools=add(dialog,'div');tools.className='certificate-detail-actions';
+  button(tools,'닫기',()=>dialog.close()).className='alt';
+  dialog.showModal();
 }

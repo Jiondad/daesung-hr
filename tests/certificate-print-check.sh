@@ -10,6 +10,14 @@ for i in $(seq 1 20); do
   if curl -fsS -o /dev/null "$URL"; then break; fi
   sleep 1
 done
+for SIZE in 1440,900 390,844; do
+  "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size="$SIZE" --user-data-dir="$OUT/application-$SIZE" --virtual-time-budget=9000 --dump-dom "${URL%/*}/certificate-application.html" > "$OUT/application-$SIZE.html" 2>"$OUT/chrome.log"
+  if ! grep -q 'data-certificate-application-test="PASS"' "$OUT/application-$SIZE.html"; then
+    grep -oE 'data-(certificate-application-test|test-error)="[^"]*"' "$OUT/application-$SIZE.html" || true
+    exit 1
+  fi
+  echo "CERTIFICATE_APPLICATION_${SIZE}_PASS"
+done
 for CASE in employment career long; do
   QUERY=""
   if [ "$CASE" = career ]; then QUERY="career"; fi

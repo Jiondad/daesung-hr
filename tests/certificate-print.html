@@ -11,7 +11,7 @@ const record={document_no:'12345678-1234-1234-1234-123456789abc',kind:career?'�
   approved_at:'2026-12-29T16:15:00Z',purpose:long?'제출처 확인용 '.repeat(62).slice(0,500):'금융기관 제출용'};
 if(full){Object.assign(record,{birth_date:'1990-01-01',address:'테스트 주소 123',include_duties:true,duties:'가상 담당 업무'});Object.assign(certificateCompanyProfile,{businessNo:'000-00-00000',representative:'가상 대표',address:'가상 회사 주소',phone:'000-000-0000'});}
 request=async(path,opts={})=>{
- if(path.endsWith('/hr_certificate')){const body=JSON.parse(opts.body);if(body.p_id!=='fixture-id')throw Error('approval identifier lost');called++;return [record];}
+ if(path.endsWith('/hr_certificate_v2')){const body=JSON.parse(opts.body);if(body.p_id!=='fixture-id')throw Error('approval identifier lost');called++;return [record];}
  if(path.endsWith('/hr_organization'))return {employees:[{id:'fixture-owner',department_id:'team',position_rank:16}],departments:[{id:'team',name:'가상 부서'}]};
  if(path.includes('/positions?'))return [{rank:16,name:'사원'}];
  throw Error('unexpected request '+path);
