@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+OUT="$(mktemp -d)"
+python3 -m http.server 8793 --bind 127.0.0.1 > "$OUT/http.log" 2>&1 &
+SERVER=$!
+trap 'kill "$SERVER" 2>/dev/null || true; rm -rf "$OUT"' EXIT
+URL=http://127.0.0.1:8793/tests/certificate-print.html
+for i in $(seq 1 20); do
+  if curl -fsS -o /dev/null "$URL"; then break; fi
+  sleep 1
+done
+for CASE in employment career long; do
+  QUERY=""
+  if [ "$CASE" = career ]; then QUERY="career"; fi
+  if [ "$CASE" = long ]; then QUERY="career&full&long"; fi
+  for VIEW in desktop mobile; do
+    SIZE=1440,900
+    if [ "$VIEW" = mobile ]; then SIZE=390,844; fi
+    "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size="$SIZE" --user-data-dir="$OUT/dom-$CASE-$VIEW" --virtual-time-budget=9000 --dump-dom "$URL?$QUERY" > "$OUT/$CASE-$VIEW.html" 2>"$OUT/chrome.log"
+    if ! grep -q 'data-certificate-test="PASS"' "$OUT/$CASE-$VIEW.html"; then
+      grep -oE 'data-(certificate-test|test-error)="[^"]*"' "$OUT/$CASE-$VIEW.html" || true
+      tail -5 "$OUT/chrome.log"
+      exit 1
+    fi
+    "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size="$SIZE" --user-data-dir="$OUT/pdf-$CASE-$VIEW" --virtual-time-budget=9000 --no-pdf-header-footer --print-to-pdf="$OUT/$CASE-$VIEW.pdf" "$URL?pdf&$QUERY" > "$OUT/chrome.log" 2>&1
+    python3 - "$OUT/$CASE-$VIEW.pdf" "$CASE-$VIEW" <<'PY'
+import re,sys
+data=open(sys.argv[1],'rb').read()
+pages=len(re.findall(rb'/Type\s*/Page\b',data))
+assert pages==1, f'{sys.argv[2]}: expected one A4 page, received {pages}'
+box=re.search(rb'/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)',data)
+assert box,'No MediaBox'
+w,h=map(float,box.groups())
+assert 590<=w<=600 and 837<=h<=847, f'Not A4 portrait: {w}x{h}'
+assert re.search(rb'/Subtype\s*/Image\b',data), 'company logo missing'
+print(f'CERTIFICATE_{sys.argv[2]}_A4_PASS')
+PY
+  done
+done

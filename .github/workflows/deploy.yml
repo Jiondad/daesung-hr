@@ -26,6 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify employment and career certificate A4 print
+        run: bash tests/certificate-print-check.sh
+
       - name: Prepare production HR portal
         run: |
           set -eu

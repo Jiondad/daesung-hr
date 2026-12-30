@@ -222,11 +222,107 @@ function renderDocumentTable(p,docs,refresh){
     if(d.can_print)button(actions,'출력',()=>printApprovedCertificate(d.id,refresh)).dataset.documentAction='print';
   }
 }
+/* Certificates use approved owner-only source data. Missing ERP fields remain blank
+   rather than synthesizing personal details, job duties or an official seal. */
+function certificateIsoDate(value){
+  if(typeof value!=='string')return '';
+  if(/^\d{4}-\d{2}-\d{2}$/.test(value))return value;
+  const parsed=new Date(value);
+  return Number.isNaN(parsed.getTime())?'':new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(parsed);
+}
+function certificateDateLabel(value){return certificateIsoDate(value).replaceAll('-','. ');}
+function certificateKoreanDate(value){
+  const iso=certificateIsoDate(value);if(!iso)return '—';
+  const [y,m,d]=iso.split('-');return y+'년 '+Number(m)+'월 '+Number(d)+'일';
+}
+const certificateCompanyProfile={name:'주식회사 대성스틸',businessNo:null,representative:null,address:null,phone:null,issuerDepartment:null,issuerName:null,issuerPhone:null};
+function certificateText(value){return value==null||String(value).trim()===''?'—':String(value).replace(/\s+/g,' ').trim();}
+function certificateNumber(c){
+  const date=certificateIsoDate(c.approved_at).replaceAll('-','');
+  const key=String(c.document_no||'').replaceAll('-','');
+  return date&&/^[0-9a-f]{32}$/i.test(key)?'DS-'+date+'-'+key.slice(0,12).toUpperCase():certificateText(c.document_no);
+}
+async function certificateOrganization(){
+  const [org,ranks]=await Promise.all([rpc('hr_organization').catch(()=>null),list('positions','select=rank,name').catch(()=>[])]);
+  const employee=org?.employees?.find(e=>e.id===portalSession.id);
+  if(!employee)return {};
+  return {department:org.departments?.find(d=>d.id===employee.department_id)?.name,
+    position:ranks.find(r=>Number(r.rank)===Number(employee.position_rank))?.name};
+}
+function renderCertificateSheet(host,c,details={}){
+  if(!certificateKinds.includes(c.kind)||!certificateIsoDate(c.approved_at)||!certificateIsoDate(c.hire_date))throw Error('증명서 발급 정보를 확인하세요.');
+  const issue=certificateIsoDate(c.approved_at),hire=certificateIsoDate(c.hire_date);
+  const last=certificateIsoDate(c.termination_date);
+  const retired=!!last&&last<=issue;
+  const career=c.kind==='경력증명서';
+  if(!career&&retired)throw Error('발급일 기준 퇴직자는 경력증명서를 발급해 주세요.');
+  const end=retired?last:issue;
+  const root=add(host,'article');root.className='certificate-sheet';
+  root.setAttribute('aria-label',c.kind+' 출력 양식');
+  const top=add(root,'div');top.className='certificate-top';
+  const logo=add(top,'img');logo.className='certificate-logo';logo.src='daesung_logo.webp';logo.alt='대성스틸';
+  // Resolve the same logo asset when this renderer is exercised from a fixture.
+  const script=document.querySelector('script[src*="documents.js"]');
+  if(script)logo.src=new URL('daesung_logo.webp',script.src).href;
+  logo.width=590;logo.height=275;
+  const number=add(top,'div');number.className='certificate-number';
+  add(number,'span','문서번호');add(number,'strong',certificateNumber(c));
+  const title=add(root,'h2',c.kind);title.className='certificate-title';
+  const table=add(root,'table');table.className='certificate-data';
+  table.setAttribute('aria-label','증명 대상자 정보');
+  const cols=add(table,'colgroup');['label','value','label','value'].forEach(cls=>add(cols,'col').className='certificate-col-'+cls);
+  const body=add(table,'tbody');
+  function row(pairs){
+    const tr=add(body,'tr');
+    for(const [label,value] of pairs){
+      const th=add(tr,'th',label);th.scope='row';
+      const td=add(tr,'td',certificateText(value));if(pairs.length===1)td.colSpan=3;if(String(value||'').length>220)td.dataset.long='true';
+    }
+    return tr;
+  }
+  row([['성명',c.name],['생년월일',certificateDateLabel(c.birth_date)]]);
+  row([['주소',c.address]]);
+  row([['소속',c.department_name||details.department],['직급',c.position_name||details.position]]);
+  row([['입사일',certificateDateLabel(hire)],[career?'퇴사일':'재직상태',career?(retired?certificateDateLabel(last):'재직 중'):'재직 중']]);
+  row([[career?'경력기간':'재직기간',certificateDateLabel(hire)+' ~ '+certificateDateLabel(end)+(retired?'':' (현재 재직 중)')]]);
+  if(c.include_duties===true)row([['담당업무',c.duties]]);
+  row([['용도 및 제출처',c.purpose]]);
+  const statement=add(root,'div');statement.className='certificate-statement';
+  add(statement,'p',career?'위 사람의 상기 경력사항이 사실임을 증명합니다.':'위 사람은 발급일 현재 당사에 재직하고 있음을 증명합니다.');
+  const issueDate=add(statement,'p',certificateKoreanDate(issue));issueDate.className='certificate-date';
+  const issuer=add(root,'div');issuer.className='certificate-issuer';
+  const name=add(issuer,'div');name.className='certificate-issuer-name';
+  add(name,'strong',certificateCompanyProfile.name);add(name,'span','대표이사  '+certificateText(certificateCompanyProfile.representative));
+  const seal=add(issuer,'div','직인');seal.className='certificate-seal';seal.setAttribute('aria-label','회사 직인 날인란');
+  const company=add(root,'div');company.className='certificate-company';
+  const companyLine=add(company,'div');companyLine.className='certificate-company-line';
+  add(companyLine,'span','사업자등록번호  '+certificateText(certificateCompanyProfile.businessNo));
+  add(companyLine,'span','대표전화  '+certificateText(certificateCompanyProfile.phone));
+  add(company,'p','회사 주소  '+certificateText(certificateCompanyProfile.address));
+  const issuerContact=add(company,'div');issuerContact.className='certificate-company-line certificate-issuer-contact';
+  add(issuerContact,'span','발급부서  '+certificateText(certificateCompanyProfile.issuerDepartment));
+  add(issuerContact,'span','담당자  '+certificateText(certificateCompanyProfile.issuerName));
+  add(issuerContact,'span','발급 문의  '+certificateText(certificateCompanyProfile.issuerPhone));
+  const ref=add(root,'div','문서 식별번호  '+certificateText(c.document_no));ref.className='certificate-reference';
+  return root;
+}
 async function printApprovedCertificate(id,refresh){
   const [c]=await rpc('hr_certificate',{p_id:id});
   if(!c)throw Error('출력 권한을 확인하세요.');
-  const sheet=panel(c.kind);
-  for(const [label,value] of [['문서번호',c.document_no],['성명',c.name],['사번',c.employee_no],['입사일',c.hire_date],['퇴사일',c.termination_date],['용도 및 제출처',c.purpose],['최종승인일',c.approved_at?.slice(0,10)]])if(value)add(sheet,'p',label+'　'+value);
-  sheet.classList.add('printMe');document.body.classList.add('printing');
-  try{window.print();}finally{document.body.classList.remove('printing');await refresh();}
+  const details=await certificateOrganization();
+  const sheet=panel(c.kind);sheet.classList.add('certificate-module','printMe');
+  const tools=add(sheet,'div');tools.className='certificate-tools';
+  button(tools,'목록으로',refresh).className='alt';
+  const print=button(tools,'인쇄 / PDF',async()=>{
+    if(!sheet.isConnected)return;
+    const logo=sheet.querySelector('.certificate-logo');
+    if(logo&&!logo.complete)await logo.decode().catch(()=>{});
+    document.body.classList.add('printing','certificate-printing');
+    try{window.print();}finally{document.body.classList.remove('printing','certificate-printing');}
+  });
+  print.classList.add('certificate-print');
+  const absent=[['생년월일',c.birth_date],['주소',c.address],['소속',c.department_name||details.department],['직급',c.position_name||details.position],['사업자등록번호',certificateCompanyProfile.businessNo],['대표자명',certificateCompanyProfile.representative],['회사 주소',certificateCompanyProfile.address],['대표전화',certificateCompanyProfile.phone],['발급부서',certificateCompanyProfile.issuerDepartment],['담당자',certificateCompanyProfile.issuerName],['발급 문의',certificateCompanyProfile.issuerPhone],...(c.include_duties===true?[['담당업무',c.duties]]:[])].filter(([,v])=>!v).map(([name])=>name);
+  const note=add(sheet,'p',absent.length?'미등록·미연계 항목('+absent.join(', ')+')은 — 로 표시됩니다. 대외 제출 전 정보 확인 및 회사 직인 날인이 필요합니다.':'대외 제출 전 회사 직인 날인이 필요합니다.');
+  note.className='certificate-preview-note';note.setAttribute('role','status');
+  renderCertificateSheet(sheet,c,details);
 }

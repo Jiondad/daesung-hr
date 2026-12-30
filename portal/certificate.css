@@ -1,0 +1,93 @@
+/* Dedicated A4 certificates: the rest of the portal keeps its existing UI and print rules. */
+.certificate-module{min-width:0}
+.certificate-tools{display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap;margin:8px 0}
+.certificate-tools button{margin:0}
+.certificate-module .certificate-preview-note{font-size:12px;line-height:1.6;color:#79551b;background:#faf3e4;border:1px solid #e8d9b8;padding:9px 12px;margin:10px 0 16px;border-radius:5px}
+.certificate-sheet{max-width:794px;width:100%;min-width:0;margin:0 auto 12px;padding:38px 46px 32px;background:white;border:1px solid #d5dcde;border-radius:0;box-shadow:0 2px 12px #132f390c;color:#202629;font-family:"Noto Sans KR","Malgun Gothic",sans-serif;font-weight:400;font-size:14px;line-height:1.65}
+.certificate-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 25px;padding:0 0 14px;border-bottom:1px solid #89999b}
+.certificate-logo{display:block;object-fit:contain;width:112px;height:auto;max-width:34%}
+.certificate-number{text-align:right;min-width:0}
+.certificate-number span{display:block;color:#526263;font-size:11px;margin:0}
+.certificate-number strong{display:block;overflow-wrap:anywhere;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+.certificate-sheet .certificate-title{text-align:center;font-size:32px;line-height:1.3;letter-spacing:.17em;font-weight:700;color:#17282c;margin:24px 0 31px}
+.certificate-data{table-layout:fixed;width:100%;border-collapse:collapse;border:1.2px solid #687779;font-size:14px;margin:0}
+.certificate-data col.certificate-col-label{width:19%}
+.certificate-data col.certificate-col-value{width:31%}
+.certificate-sheet .certificate-data th,.certificate-sheet .certificate-data td{border:1px solid #a6b1b2;padding:11px 12px;vertical-align:middle;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.certificate-sheet .certificate-data th{font-weight:500;color:#263d40;background:#f0f3f3;text-align:center}
+.certificate-sheet .certificate-data td{color:#212829;background:#fff;text-align:left;white-space:pre-wrap;font-weight:400}
+.certificate-statement{text-align:center;margin:37px 0 0;line-height:1.7}
+.certificate-statement p{font-size:15px;margin:0;color:#202629;font-weight:500}
+.certificate-statement .certificate-date{font-size:16px;letter-spacing:.06em;margin:30px 0 25px;font-weight:400}
+.certificate-issuer{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto}
+.certificate-issuer-name{display:grid;gap:2px;text-align:center}
+.certificate-issuer-name strong{font-size:24px;font-weight:700;letter-spacing:.04em;line-height:1.45}
+.certificate-issuer-name span{font-size:15px;letter-spacing:.18em}
+.certificate-seal{width:65px;height:65px;flex:none;border:1px dashed #a4adad;border-radius:0;display:grid;place-items:center;color:#6b7779;font-size:11px}
+.certificate-reference{font-size:10px;text-align:right;color:#6a7475;margin:37px 0 0;padding-top:9px;border-top:1px solid #c4cdce;overflow-wrap:anywhere}
+@media screen and (max-width:600px){
+ .certificate-sheet{padding:20px 14px;font-size:13px}
+ .certificate-top{margin-bottom:10px;padding-bottom:10px;gap:6px}
+ .certificate-logo{width:82px}
+ .certificate-number span{font-size:10px}
+ .certificate-number strong{font-size:10px}
+ .certificate-sheet .certificate-title{font-size:25px;letter-spacing:.12em;margin:20px 0 25px}
+ .certificate-sheet .certificate-data{display:block;border:0}
+ .certificate-data colgroup{display:none}
+ .certificate-data tbody{display:block;border:1px solid #a6b1b2;border-bottom:none}
+ .certificate-data tr{display:grid;grid-template-columns:minmax(74px,31%) minmax(0,1fr)}
+ .certificate-sheet .certificate-data th,.certificate-sheet .certificate-data td{padding:8px 7px;border:0;border-bottom:1px solid #a6b1b2;font-size:12px}
+ .certificate-sheet .certificate-data th{border-right:1px solid #a6b1b2}
+ .certificate-statement{margin-top:25px}
+ .certificate-statement p{font-size:13px}
+ .certificate-statement .certificate-date{font-size:14px;margin:22px 0 18px}
+ .certificate-issuer{gap:8px}
+ .certificate-issuer-name strong{font-size:18px}
+ .certificate-issuer-name span{font-size:12px}
+ .certificate-seal{width:46px;height:46px;font-size:10px}
+ .certificate-reference{font-size:9px;margin-top:23px}
+}
+/* Named page stays A4 portrait even if the source screen is mobile.
+   CSS also keys off the mounted preview to survive async mobile print dialogs. */
+@page certificate {size:A4 portrait;margin:17mm 17mm 15mm}
+@media print{
+ html:has(.certificate-module),body:has(.certificate-module),body.certificate-printing{background:#fff!important}
+ :is(body.certificate-printing,body:has(.certificate-module)) :is(header,aside,main>:not(#workspace),#workspace>:not(.certificate-module),.certificate-module>h1,.certificate-tools,.certificate-preview-note,button,dialog){display:none!important}
+ :is(body.certificate-printing,body:has(.certificate-module)) :is(.layout,main,#workspace){display:block!important;width:100%!important;max-width:none!important;min-height:0!important;height:auto!important;margin:0!important;padding:0!important;overflow:visible!important}
+ :is(body.certificate-printing,body:has(.certificate-module)) #workspace>.certificate-module{display:block!important;page:certificate;width:100%!important;max-width:none!important;min-height:0!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important;overflow:visible!important}
+ #workspace .certificate-module.printMe::after{display:none!important;content:none!important}
+ .certificate-sheet{width:100%;max-width:none;margin:0;padding:3mm 0 0;border:0;box-shadow:none;border-radius:0;color:#202629;font-size:11pt;line-height:1.5;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .certificate-top{margin:0 0 7mm;padding:0 0 4mm}
+ .certificate-logo{width:30mm}
+ .certificate-number span{font-size:9pt}
+ .certificate-number strong{font-size:10pt}
+ .certificate-sheet .certificate-title{font-size:25pt;margin:8mm 0 9mm;letter-spacing:.17em;line-height:1.25}
+ .certificate-sheet .certificate-data{font-size:11pt}
+ .certificate-sheet .certificate-data th,.certificate-sheet .certificate-data td{padding:2.7mm 3mm;line-height:1.45}
+ .certificate-statement{margin:10mm 0 0}
+ .certificate-statement p{font-size:12pt}
+ .certificate-statement .certificate-date{font-size:12pt;margin:8mm 0 6mm}
+ .certificate-issuer{gap:4mm}
+ .certificate-issuer-name strong{font-size:18pt}
+ .certificate-issuer-name span{font-size:11pt}
+ .certificate-seal{width:17mm;height:17mm;font-size:9pt}
+ .certificate-reference{font-size:8pt;margin:10mm 0 0;padding-top:3mm}
+ .certificate-top,.certificate-data tr,.certificate-statement,.certificate-issuer,.certificate-reference{break-inside:avoid}
+ .certificate-title{break-after:avoid}
+ /* Full 500-character purposes still need room for issuing statement and seal. */
+ .certificate-sheet:has(.certificate-data tr:last-child td[data-long]) .certificate-data th,.certificate-sheet:has(.certificate-data tr:last-child td[data-long]) .certificate-data td{padding:2mm 2.5mm}
+}
+.certificate-company{margin:15px auto 0;text-align:center;font-size:12px;line-height:1.6;color:#344143;overflow-wrap:anywhere}
+.certificate-company-line{display:flex;justify-content:center;gap:6px 20px;flex-wrap:wrap}
+.certificate-company p{margin:2px 0 0}
+@media screen and (max-width:600px){.certificate-company{font-size:11px;margin-top:11px}.certificate-company-line{gap:2px 10px}}
+@media print{.certificate-company{font-size:9pt;margin-top:4mm;break-inside:avoid}.certificate-reference{margin-top:6mm}}
+.certificate-issuer-contact{margin-top:5px}
+@media print{
+ .certificate-sheet:has([data-long]) .certificate-top{margin-bottom:4mm;padding-bottom:3mm}
+ .certificate-sheet:has([data-long]) .certificate-title{margin:5mm 0 6mm;font-size:24pt}
+ .certificate-sheet:has([data-long]) .certificate-data td[data-long]{font-size:10.5pt;line-height:1.38}
+ .certificate-sheet:has([data-long]) .certificate-statement{margin-top:6mm}
+ .certificate-sheet:has([data-long]) .certificate-date{margin:5mm 0 4mm}
+ .certificate-sheet:has([data-long]) .certificate-reference{margin-top:4mm;padding-top:2mm}
+}

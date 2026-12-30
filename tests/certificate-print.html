@@ -1,0 +1,43 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Certificate A4 regression</title>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/certificate.css">
+</head><body><header>포털 화면</header><div class="layout"><aside>메뉴</aside><main><p id="message"></p><div id="workspace"></div></main></div>
+<script src="../portal/portal.js"></script><script src="../portal/documents.js"></script>
+<script>
+const params=new URLSearchParams(location.search),career=params.has('career'),long=params.has('long'),full=params.has('full');
+let portalSession={id:'fixture-owner'};
+let refreshCount=0,called=0,printCalls=0;
+const record={document_no:'12345678-1234-1234-1234-123456789abc',kind:career?'경력증명서':'재직증명서',
+  name:'가상 직원',employee_no:'000101',hire_date:'2022-01-01',termination_date:career?'2026-12-25':null,
+  approved_at:'2026-12-29T16:15:00Z',purpose:long?'제출처 확인용 '.repeat(62).slice(0,500):'금융기관 제출용'};
+if(full){Object.assign(record,{birth_date:'1990-01-01',address:'테스트 주소 123',include_duties:true,duties:'가상 담당 업무'});Object.assign(certificateCompanyProfile,{businessNo:'000-00-00000',representative:'가상 대표',address:'가상 회사 주소',phone:'000-000-0000'});}
+request=async(path,opts={})=>{
+ if(path.endsWith('/hr_certificate')){const body=JSON.parse(opts.body);if(body.p_id!=='fixture-id')throw Error('approval identifier lost');called++;return [record];}
+ if(path.endsWith('/hr_organization'))return {employees:[{id:'fixture-owner',department_id:'team',position_rank:16}],departments:[{id:'team',name:'가상 부서'}]};
+ if(path.includes('/positions?'))return [{rank:16,name:'사원'}];
+ throw Error('unexpected request '+path);
+};
+const assert=(pass,msg)=>{if(!pass)throw Error(msg);};
+window.print=()=>{assert(document.body.classList.contains('certificate-printing'),'print flag missing');printCalls++};
+async function go(){
+ await printApprovedCertificate('fixture-id',async()=>{refreshCount++});
+ await document.fonts.ready;
+ const root=document.querySelector('.certificate-sheet');await root.querySelector('img').decode();
+ assert(called===1,'approved RPC not used');
+ assert(root.querySelector('.certificate-title').textContent===record.kind,'wrong title');
+ assert(root.textContent.includes('2026년 12월 30일'),'KST date wrong');
+ assert(root.textContent.includes('가상 부서')&&root.textContent.includes('사원'),'department/rank missing');
+ assert(root.textContent.includes('직인')&&root.textContent.includes('주식회사 대성스틸'),'issuer absent');
+ assert(root.textContent.includes('사업자등록번호')&&root.textContent.includes('생년월일')&&root.textContent.includes('회사 주소'),'standard fields missing');
+ assert(!root.textContent.includes('주민등록번호')&&!root.textContent.includes('000101'),'unrequested identifier exposed');
+ assert(career?root.textContent.includes('2026. 12. 25')&&root.textContent.includes('경력사항'):root.textContent.includes('2026. 12. 30')&&root.textContent.includes('재직하고 있음을'),'employment period or text incorrect');
+ assert(full?root.textContent.includes('가상 담당 업무'):!root.textContent.includes('담당업무'),'optional duties failed');
+ assert(root.scrollWidth<=root.clientWidth+2,'sheet overflow');
+ assert(document.documentElement.scrollWidth<=innerWidth+2,'page overflow');
+ assert(root.querySelector('img').naturalWidth>0,'logo not loaded');
+ document.querySelector('.certificate-print').click();await new Promise(r=>setTimeout(r,50));
+ assert(printCalls===1&&!document.body.classList.contains('certificate-printing'),'print cleanup');
+ if(!params.has('pdf')){document.querySelector('.certificate-tools .alt').click();await new Promise(r=>setTimeout(r,50));assert(refreshCount===1,'return action missing');}
+ document.body.dataset.certificateTest='PASS';
+}
+go().catch(e=>{document.body.dataset.certificateTest='FAIL';document.body.dataset.testError=e.message;});
+</script></body></html>
