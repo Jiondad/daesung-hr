@@ -138,11 +138,14 @@ async function retirementSettlements(){
   const p=panel('연차퇴직정산');
   p.classList.add('retirement-settlement-page');
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
-  const [current,staff,deps]=await Promise.all([
+  const [current,staff,deps,saved]=await Promise.all([
     request('/rest/v1/rpc/hr_retirement_settlement_summary',{method:'POST',body:JSON.stringify({p_employee_no:null})}),
-    list('employees','select=employee_no,department_id'),employeeDepartments()
+    list('employees','select=employee_no,department_id'),employeeDepartments(),
+    request('/rest/v1/rpc/hr_retirement_records',{method:'POST',body:'{}'})
   ]);
   if(!p.isConnected)return;
+  if(!Array.isArray(saved))throw Error('저장된 정산자료를 조회하지 못했습니다.');
+  const records=new Map(saved.map(r=>[r.employee_no,r]));
   const departmentFor=employeeDepartmentLookup(deps);
   const departmentByNo=new Map(staff.map(e=>[e.employee_no,departmentFor(e)]));
   const departmentName=e=>departmentByNo.get(e.employee_no)??'미지정';
@@ -153,23 +156,48 @@ async function retirementSettlements(){
   const buttons={};
   buttons.active=button(toolbar,'정산 계산 ('+groups.active.length+'명)',()=>render('active'));
   buttons.retired=button(toolbar,'퇴직자 정산 조회 ('+groups.retired.length+'명)',()=>render('retired'));
+  buttons.saved=button(toolbar,'저장 정산내역 ('+records.size+'건)',()=>render('saved'));
   const content=add(p,'div');content.className='retirement-page-content';
-  function render(mode){
-    const retired=mode==='retired',rows=groups[mode];
+  function render(mode,openNo){
+    const retired=mode==='retired',rows=groups[mode]||[];
     for(const [key,b] of Object.entries(buttons)){
       b.classList.toggle('alt',key!==mode);b.setAttribute('aria-pressed',String(key===mode));
     }
     content.replaceChildren();
+    if(mode==='saved'){
+      const savedPanel=add(content,'section');savedPanel.className='retirement-panel';savedPanel.hidden=true;
+      const details=add(savedPanel,'div');const close=button(savedPanel,'닫기',()=>{savedPanel.hidden=true;});close.className='alt';
+      add(content,'p','임시저장 및 확정자료를 조회합니다. 확정자료는 저장 당시의 수치 그대로 보존됩니다.').className='retirement-note';
+      if(!records.size){add(content,'p','저장된 정산자료가 없습니다.');return;}
+      const t=table(content,['사번','성명','퇴사일','상태','정산일수','통상일급','퇴직연차수당','저장/확정일','처리']);
+      t.classList.add('staff-order-table','staff-compact-table');
+      for(const r of [...records.values()].sort((a,b)=>String(b.updated_at).localeCompare(a.updated_at))){
+        const tr=t.insertRow();
+        for(const v of [r.employee_no,r.employee_name,r.last_date,retirementRecordStatus(r),retirementFormat(r.settlement),r.wage==null?'미입력':retirementWon(r.wage),r.allowance==null?'미산출':retirementWon(r.allowance),retirementRecordDate(r.confirmed_at||r.updated_at)])add(tr,'td',v);
+        const actions=tr.insertCell();
+        button(actions,'조회',()=>{retirementStoredDetails(details,r);savedPanel.hidden=false;savedPanel.scrollIntoView({block:'start',behavior:'smooth'});}).className='alt retirement-row-button';
+        if(r.status==='draft'&&ordered.some(e=>e.employee_no===r.employee_no)){
+          button(actions,'수정',()=>render(groups.retired.some(e=>e.employee_no===r.employee_no)?'retired':'active',r.employee_no)).className='alt retirement-row-button';
+        }
+      }
+      return;
+    }
     add(content,'p',retired?'등록된 마지막 재직일 기준으로 퇴직자 정산내역을 조회·계산합니다.':'재직 중인 연차관리대상자의 퇴직 예정일 기준 정산일수를 계산합니다.').className='retirement-note';
     if(!rows.length){add(content,'p',retired?'등록된 퇴직자가 없습니다.':'정산 대상 재직자가 없습니다.');return;}
-    const openRetirement=retirementSettlementPanel(content,rows,today);
-    const t=table(content,['No.','부서','사번','성명','입사일',...(retired?['퇴사일']:[]),'장부 잔여','퇴직정산']);
+    const states=new Map();
+    const openRetirement=retirementSettlementPanel(content,rows,today,records,r=>{
+      buttons.saved.textContent='저장 정산내역 ('+records.size+'건)';
+      const state=states.get(r.employee_no);if(state)state.textContent=retirementRecordStatus(r);
+    });
+    const t=table(content,['No.','부서','사번','성명','입사일',...(retired?['퇴사일']:[]),'장부 잔여','정산 상태','퇴직정산']);
     t.classList.add('staff-order-table','staff-compact-table');
     for(const [index,e] of rows.entries()){
       const tr=t.insertRow();
       [index+1,departmentName(e),e.employee_no,e.name,e.hire_date,...(retired?[e.termination_date]:[]),e.balance==null?'미등록':e.balance].forEach(v=>add(tr,'td',String(v??'—')));
-      button(tr.insertCell(),retired?'조회':'계산',()=>openRetirement(e.employee_no)).className='alt retirement-row-button';
+      const state=add(tr,'td',retirementRecordStatus(records.get(e.employee_no)));states.set(e.employee_no,state);
+      button(tr.insertCell(),'조회 / 계산',()=>openRetirement(e.employee_no)).className='alt retirement-row-button';
     }
+    if(openNo)openRetirement(openNo);
   }
   render('active');
 }

@@ -83,3 +83,6 @@
  .retirement-print-sign-line{display:inline-block;min-width:100px;min-height:26px;text-align:right;border-bottom:1px solid #93a5a6;color:#53666a}
  .retirement-print-heading,.retirement-print-identity,.retirement-print-days tr,.retirement-print-money,.retirement-print-signature{break-inside:avoid;page-break-inside:avoid}
 }
+
+
+.retirement-form[hidden]{display:none!important}.retirement-save-actions{gap:6px;flex-wrap:wrap}.retirement-save-actions button{margin:0}.retirement-page-content td button+button{margin-left:4px}
