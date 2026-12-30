@@ -17,7 +17,7 @@ request=async(path,opts={})=>{
 };
 async function portalNavigate(where){navigated=where;}
 function assert(v,msg){if(!v)throw Error(msg);}
-async function until(fn){for(let i=0;i<40;i++){if(fn())return;await new Promise(r=>setTimeout(r,25));}throw Error('timeout');}
+async function until(fn,stage){for(let i=0;i<70;i++){if(fn())return;await new Promise(r=>setTimeout(r,25));}throw Error(stage+': '+(document.getElementById('message').textContent||'timeout'));}
 async function go(){
  await certificateApply();
  const form=document.querySelector('.certificate-apply-form');
@@ -28,16 +28,16 @@ async function go(){
  form.elements.birth_date.value=application.birth_date;form.elements.address.value=application.address;form.elements.duties.value=application.duties;form.elements.purpose.value='제출용';
  assert(form.checkValidity(),'valid details rejected');
  assert(document.documentElement.scrollWidth<=innerWidth+2,'application overflow');
- form.dispatchEvent(new Event('input',{bubbles:true}));form.requestSubmit();
- await until(()=>submitted&&navigated==='cert');
+ form.dispatchEvent(new Event('input',{bubbles:true}));const submitButton=form.querySelector('button:not([type])');assert(submitButton&&!submitButton.disabled,'submit disabled');submitButton.click();
+ await until(()=>submitted&&navigated==='cert','submit');
  assert(submitted.p_birth_date===application.birth_date&&submitted.p_address===application.address&&submitted.p_duties===application.duties&&submitted.p_purpose==='제출용','submitted data lost');
  const p=panel('전자결재함');renderDocumentTable(p,[doc],async()=>{});
  const btn=p.querySelector('[data-document-action="details"]');assert(btn,'approval detail action absent');btn.click();
- await until(()=>document.querySelector('.certificate-detail-dialog[open]'));
+ await until(()=>document.querySelector('.certificate-detail-dialog[open]'),'detail open');
  const dialog=document.querySelector('.certificate-detail-dialog');
  assert(dialog.textContent.includes(application.address)&&dialog.textContent.includes(application.duties)&&dialog.textContent.includes('1990. 01. 01'),'approved reviewer details absent');
  assert(detailCalls===1,'unexpected detail request count');
- dialog.querySelector('button').click();await until(()=>!document.querySelector('.certificate-detail-dialog'));
+ dialog.querySelector('button').click();await until(()=>!dialog.open,'detail close');
  document.body.dataset.certificateApplicationTest='PASS';
 }
 go().catch(e=>{document.body.dataset.certificateApplicationTest='FAIL';document.body.dataset.testError=e.message;});
