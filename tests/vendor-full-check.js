@@ -20,7 +20,7 @@
  await rpc('hr_submit_range',{p_key:crypto.randomUUID(),p_kind:'근태',p_dates:[dates[0]],p_description:'시험',p_attendance:'연차휴가'});
  const doc=(await rpc('hr_portal_documents')).find(x=>x.category==='근태'&&x.description==='시험');
  assert(doc?.can_decide,'submit appears inbox');await rpc('hr_decide',{p_id:doc.id,p_approve:true});await portalNavigate('preview');assert(workspace.textContent.includes('INPUT_CLS')&&workspace.textContent.includes('990001'),'ERP preview');
- await portalNavigate('ledger');assert(workspace.textContent.includes('1.00'),'approved leave reflected');
+ await ledger(Number(dates[0].slice(0,4)));const ledgerRow=[...workspace.querySelectorAll('.staff-compact-table tr')].find(row=>row.cells[2]?.textContent==='990001');assert(ledgerRow?.cells[8]?.textContent==='1.00','approved leave reflected in requested fiscal year');
  const countBefore=fixtureCalls.length;
  await request('/auth/v1/user').then(()=>{throw Error('production auth allowed')},()=>{});
  assert(fixtureCalls.slice(countBefore).every(x=>x.endsWith('/hr_vendor_action_v1')),'no production auth/network');
