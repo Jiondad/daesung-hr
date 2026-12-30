@@ -1,7 +1,7 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Certificate A4 regression</title>
 <link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/certificate.css">
 </head><body><header>포털 화면</header><div class="layout"><aside>메뉴</aside><main><p id="message"></p><div id="workspace"></div></main></div>
-<script src="../portal/portal.js"></script><script src="../portal/documents.js"></script>
+<script src="../portal/portal.js"></script><script src="../portal/vendor/qrcode-generator-1.4.4.js"></script><script src="../portal/documents.js"></script><script src="vendor/jsQR-1.4.0.js"></script>
 <script>
 const params=new URLSearchParams(location.search),career=params.has('career'),long=params.has('long'),full=params.has('full');
 let portalSession={id:'fixture-owner'};
@@ -34,6 +34,16 @@ async function go(){
  assert(root.scrollWidth<=root.clientWidth+2,'sheet overflow');
  assert(document.documentElement.scrollWidth<=innerWidth+2,'page overflow');
  assert(root.querySelector('img').naturalWidth>0,'logo not loaded');
+ const qr=root.querySelector('.certificate-qr'),number=root.querySelector('.certificate-number strong');
+ assert(qr&&qr.src.startsWith('data:image/png;base64,'),'local QR missing');
+ await qr.decode();
+ const pixels=document.createElement('canvas');pixels.width=qr.naturalWidth;pixels.height=qr.naturalHeight;
+ const ctx=pixels.getContext('2d');ctx.drawImage(qr,0,0);
+ const scan=jsQR(ctx.getImageData(0,0,pixels.width,pixels.height).data,pixels.width,pixels.height);
+ assert(number.textContent==='DS-20261230-123456781234'&&scan?.data===number.textContent,'QR decoded document number mismatch');
+ const qrRect=qr.getBoundingClientRect(),numberRect=number.getBoundingClientRect(),topRect=root.querySelector('.certificate-top').getBoundingClientRect();
+ assert(qrRect.width>=58&&qrRect.height>=58&&qrRect.left>=numberRect.right-1&&qrRect.right<=topRect.right+1,'QR header alignment/size');
+ assert(qrRect.top>=topRect.top-1&&qrRect.bottom<=topRect.bottom+1,'QR vertical header overflow');
  assert(root.querySelector('.certificate-confirmation .certificate-issuer')&&root.querySelector('.certificate-company'),'issuer/footer structure missing');
  assert(root.dataset.documentId===record.document_no&&!root.textContent.includes(record.document_no),'internal identifier repeated on document');
  assert(!root.textContent.includes('담당자 —'),'empty contact field printed');

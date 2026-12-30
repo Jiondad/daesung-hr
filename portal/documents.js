@@ -254,6 +254,29 @@ function certificateNumber(c){
   const key=String(c.document_no||'').replaceAll('-','');
   return date&&/^[0-9a-f]{32}$/i.test(key)?'DS-'+date+'-'+key.slice(0,12).toUpperCase():certificateText(c.document_no);
 }
+// Encode only the same document number printed on the page. All rendering is local;
+// neither the number nor employee information is sent to a QR service.
+function certificateNumberQr(number){
+  if(typeof qrcode!=='function')throw Error('문서번호 QR코드를 생성할 수 없습니다. 새로고침 후 다시 시도해 주세요.');
+  const code=qrcode(0,'M');
+  const alpha=/^[0-9A-Z $%*+./:-]+$/.test(number);
+  if(!alpha)qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
+  code.addData(number,alpha?'Alphanumeric':'Byte');
+  code.make();
+  const count=code.getModuleCount(),quiet=4,scale=8;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=(count+2*quiet)*scale;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#000';
+  for(let row=0;row<count;row++)for(let col=0;col<count;col++)
+    if(code.isDark(row,col))ctx.fillRect((col+quiet)*scale,(row+quiet)*scale,scale,scale);
+  const img=document.createElement('img');
+  img.className='certificate-qr';img.alt='문서번호 QR코드';
+  img.width=canvas.width;img.height=canvas.height;
+  img.src=canvas.toDataURL('image/png');
+  return img;
+}
 async function certificateOrganization(){
   const [org,ranks]=await Promise.all([rpc('hr_organization').catch(()=>null),list('positions','select=rank,name').catch(()=>[])]);
   const employee=org?.employees?.find(e=>e.id===portalSession.id);
@@ -269,6 +292,7 @@ function renderCertificateSheet(host,c,details={}){
   const career=c.kind==='경력증명서';
   if(!career&&retired)throw Error('발급일 기준 퇴직자는 경력증명서를 발급해 주세요.');
   const end=retired?last:issue;
+  const docNumber=certificateNumber(c),qr=c.document_no?certificateNumberQr(docNumber):null;
   const root=add(host,'article');root.className='certificate-sheet';
   root.setAttribute('aria-label',c.kind+' 출력 양식');
   const top=add(root,'div');top.className='certificate-top';
@@ -277,8 +301,10 @@ function renderCertificateSheet(host,c,details={}){
   const script=document.querySelector('script[src*="documents.js"]');
   if(script)logo.src=new URL('daesung_logo.webp',script.src).href;
   logo.width=590;logo.height=275;
-  const number=add(top,'div');number.className='certificate-number';
-  add(number,'span','문서번호');add(number,'strong',certificateNumber(c));
+  const identification=add(top,'div');identification.className='certificate-identification';
+  const number=add(identification,'div');number.className='certificate-number';
+  add(number,'span','문서번호');add(number,'strong',docNumber);
+  if(qr)identification.append(qr);
   const title=add(root,'h2',c.kind);title.className='certificate-title';
   const table=add(root,'table');table.className='certificate-data';
   table.setAttribute('aria-label','증명 대상자 정보');
@@ -330,8 +356,15 @@ async function printApprovedCertificate(id,refresh){
   button(tools,'목록으로',refresh).className='alt';
   const print=button(tools,'인쇄 / PDF',async()=>{
     if(!sheet.isConnected)return;
-    const logo=sheet.querySelector('.certificate-logo');
+    const paper=sheet.querySelector('.certificate-sheet');
+    if(!paper)throw Error('증명서 양식을 다시 불러와 주세요.');
+    const logo=paper.querySelector('.certificate-logo'),qr=paper.querySelector('.certificate-qr');
     if(logo&&!logo.complete)await logo.decode().catch(()=>{});
+    if(c.document_no){
+      if(!qr)throw Error('문서번호 QR코드를 확인할 수 없습니다.');
+      await qr.decode().catch(()=>{throw Error('문서번호 QR코드를 불러올 수 없습니다.');});
+      if(!qr.naturalWidth)throw Error('문서번호 QR코드를 불러올 수 없습니다.');
+    }
     document.body.classList.add('printing','certificate-printing');
     try{window.print();}finally{document.body.classList.remove('printing','certificate-printing');}
   });

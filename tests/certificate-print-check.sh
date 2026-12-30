@@ -31,6 +31,7 @@ for CASE in employment career long; do
       tail -5 "$OUT/chrome.log"
       exit 1
     fi
+    echo "CERTIFICATE_${CASE}_${VIEW}_QR_DECODE_PASS"
     "$BROWSER" --headless --no-sandbox --disable-dev-shm-usage --window-size="$SIZE" --user-data-dir="$OUT/pdf-$CASE-$VIEW" --virtual-time-budget=9000 --no-pdf-header-footer --print-to-pdf="$OUT/$CASE-$VIEW.pdf" "$URL?pdf&$QUERY" > "$OUT/chrome.log" 2>&1
     python3 - "$OUT/$CASE-$VIEW.pdf" "$CASE-$VIEW" <<'PY'
 import re,sys,shutil,subprocess,xml.etree.ElementTree as ET
@@ -41,7 +42,14 @@ box=re.search(rb'/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)',data)
 assert box,'No MediaBox'
 w,h=map(float,box.groups())
 assert 590<=w<=600 and 837<=h<=847, f'Not A4 portrait: {w}x{h}'
-assert re.search(rb'/Subtype\s*/Image\b',data), 'company logo missing'
+images=[]
+for match in re.finditer(rb'/Subtype\s*/Image\b(.*?)stream\r?\n',data,re.S):
+    w_img=re.search(rb'/Width\s+(\d+)',match.group(1))
+    h_img=re.search(rb'/Height\s+(\d+)',match.group(1))
+    if w_img and h_img: images.append((int(w_img.group(1)),int(h_img.group(1))))
+assert any(w>h and h>=30 for w,h in images), 'company logo missing'
+assert any(w==h and w>=50 for w,h in images), 'printed QR image missing'
+print(f'CERTIFICATE_{sys.argv[2]}_QR_PDF_IMAGE_PASS')
 # For ordinary short forms, verify the printed footer actually uses the page
 # rather than leaving a large unused lower section; dense forms use natural flow.
 if not sys.argv[2].startswith('long') and shutil.which('pdftotext'):

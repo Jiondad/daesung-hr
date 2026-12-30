@@ -164,3 +164,17 @@
 .certificate-profile-status[data-state="pending"]{color:var(--muted)}
 .certificate-profile-help{font-size:12px;color:var(--muted);margin:4px 0 0}
 @media screen and (max-width:600px){.certificate-profile-form{grid-template-columns:minmax(0,1fr)}.certificate-profile-section{margin-top:18px}}
+
+/* The document reference and its local QR remain aligned at the upper right.
+   The white four-module quiet zone is part of the generated bitmap. */
+.certificate-identification{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0;flex:1}
+.certificate-identification .certificate-number{min-width:0;text-align:right}
+.certificate-qr{display:block;flex:none;width:76px;height:76px;max-width:none;object-fit:contain;image-rendering:pixelated;background:#fff}
+@media screen and (max-width:600px){
+ .certificate-identification{gap:4px}
+ .certificate-qr{width:60px;height:60px}
+}
+@media print{
+ .certificate-identification{gap:2.5mm}
+ .certificate-qr{width:20mm;height:20mm}
+}
