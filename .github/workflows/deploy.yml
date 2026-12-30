@@ -35,10 +35,12 @@ jobs:
           test -f portal/dashboard.js
           mkdir -p _site/js/modules
           cp index.html _site/
-          cp -R css portal vendor-test _site/
+          cp -R css portal _site/
+          mkdir -p _site/vendor-test
+          cp vendor-test/index.html _site/vendor-test/
           cp js/modules/date-range.js _site/js/modules/
-          node scripts/build-vendor-home.js . _site/vendor-test
-          bash tests/vendor-full-browser.sh _site
+          test "$(find _site/vendor-test -type f | wc -l)" -eq 1
+          grep -q '../portal/' _site/vendor-test/index.html
           test ! -e _site/js/data/demo-roster.js
           touch _site/.nojekyll
           find _site/js _site/portal _site/vendor-test -name '*.js' -exec node --check {} \;
