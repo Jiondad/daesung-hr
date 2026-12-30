@@ -120,14 +120,15 @@ async function ledger(year){
   const sorted=orderEmployeesByDepartment(employees.filter(e=>!staffByNo.get(e.employee_no)?.termination_date),departmentName);
   const entered=sorted.filter(e=>e.opening!=null);
   const sum=entered.reduce((n,e)=>n+Number(e.opening),0);
-  add(p,'p',year+'년 · 등록 '+entered.length+'명 / '+sorted.length+'명 · 기초연차 합계 '+sum.toLocaleString('ko-KR',{maximumFractionDigits:2})+'일 · 미등록 '+(sorted.length-entered.length)+'명').className='annual-opening-summary';
+  const formatDays=value=>value==null||String(value).trim()===''||!Number.isFinite(Number(value))?'—':Number(value).toFixed(2);
+  add(p,'p',year+'년 · 등록 '+entered.length+'명 / '+sorted.length+'명 · 기초연차 합계 '+sum.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})+'일 · 미등록 '+(sorted.length-entered.length)+'명').className='annual-opening-summary';
   add(p,'p',year>currentYear?'예정 회기입니다. '+year+'년 1월 1일부터 적용됩니다.':year+'년 회기 사용·잔여 일수입니다.').className='annual-opening-note';
   add(p,'p','기초연차는 연도별로 별도 저장하며, 수정 사유를 기록합니다. 회기 참고일수는 예상치이며 확정 기초연차와 다를 수 있습니다. 2026년 기존 기록은 조회 전용입니다.');
   const editOpening=annualOpeningEditor(p,year);
   const t=table(p,['No.','부서','사번','성명','입사일','회기 참고일수','기초 기준일','기초연차','사용연차','장부 잔여','기초연차 수정']);t.classList.add('staff-order-table','staff-compact-table');
   for(const [index,e] of sorted.entries()){
     const row=t.insertRow();
-    [index+1,departmentName(e),e.employee_no,e.name,e.hire_date,fiscalReference(e.hire_date,year).toLocaleString('ko-KR',{maximumFractionDigits:3}),e.as_of??'미등록',e.opening??'—',e.used??'—',e.balance??'—'].forEach(v=>add(row,'td',String(v)));
+    [index+1,departmentName(e),e.employee_no,e.name,e.hire_date,fiscalReference(e.hire_date,year).toLocaleString('ko-KR',{maximumFractionDigits:3}),e.as_of??'미등록',formatDays(e.opening),formatDays(e.used),formatDays(e.balance)].forEach(v=>add(row,'td',String(v)));
     const editCell=row.insertCell();if(year>=2027)button(editCell,e.opening==null?'등록':'수정',()=>editOpening(e)).className='alt annual-opening-edit';else add(editCell,'span','조회 전용');
   }
 }

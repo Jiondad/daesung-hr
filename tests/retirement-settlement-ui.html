@@ -8,9 +8,10 @@
  let isAdmin=true;window.portalIsAdmin=()=>isAdmin;
  const testToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
  const rows=[{employee_no:'990101',name:'테스트 직원',hire_date:'2023-07-01',as_of:'2023-07-01',opening:5,used:2,balance:3},{employee_no:'990102',name:'미등록 직원',hire_date:'2024-01-01',as_of:null,opening:null,used:null,balance:null}];
+ const ledgerOnly=[{employee_no:'990104',name:'소수 테스트',hire_date:'2023-07-01',as_of:'2027-01-01',opening:'19.50',used:3.75,balance:15.75},{employee_no:'990105',name:'영 테스트',hire_date:'2023-07-01',as_of:'2027-01-01',opening:15.5,used:0,balance:15.5}];
  const retired={employee_no:'990103',name:'퇴사 테스트',hire_date:'2022-01-01',termination_date:'2026-03-01',last_work_date:'2026-03-01',balance_as_of:'2026-03-01',as_of:'2026-01-01',opening:15,used:5,balance:10};
  const requested=[];
- request=async(path)=>{requested.push(path);return path.includes('hr_retirement_settlement_summary')?[...rows,retired]:path.includes('hr_annual_leave_ledger')?[...rows,retired]:path.includes('/employees?')?[...rows,retired].map(e=>({employee_no:e.employee_no,department_id:null,termination_date:e.termination_date})):[];};
+ request=async(path)=>{requested.push(path);return path.includes('hr_retirement_settlement_summary')?[...rows,retired]:path.includes('hr_annual_leave_ledger')?[...rows,...ledgerOnly,retired]:path.includes('/employees?')?[...rows,...ledgerOnly,retired].map(e=>({employee_no:e.employee_no,department_id:null,termination_date:e.termination_date})):[];};
  window.employeeDepartments=async()=>[];
  window.employeeDepartmentLookup=()=>()=> '테스트팀';
  window.orderEmployeesByDepartment=employees=>employees;
@@ -21,7 +22,10 @@
  const output=()=>document.querySelector('.retirement-result');
  const total=()=>document.querySelector('.retirement-total')?.textContent||'';
  await ledger();
- assert(document.querySelectorAll('.annual-opening-edit').length===2,'annual opening controls');
+ assert(document.querySelectorAll('.annual-opening-edit').length===4,'annual opening controls');
+ const ledgerCells=[...document.querySelectorAll('.annual-opening-ledger .staff-compact-table tr')].filter(tr=>tr.querySelector('td')).map(tr=>[...tr.cells].slice(7,10).map(c=>c.textContent));
+ assert(JSON.stringify(ledgerCells)===JSON.stringify([['5.00','2.00','3.00'],['—','—','—'],['19.50','3.75','15.75'],['15.50','0.00','15.50']]),'ledger days must have two decimal places without converting missing values to zero');
+ assert(document.querySelector('.annual-opening-summary').textContent.includes('기초연차 합계 40.00일'),'two decimal annual opening total');
  document.querySelector('.annual-opening-edit').click();
  assert(!document.querySelector('.annual-opening-editor').hidden,'opening editor open');
  assert(document.querySelector('.annual-opening-editor input[type=number]').value==='5','opening loaded');
