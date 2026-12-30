@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {retirementDate,retirementAnniversary,retirementNormalDays,retirementReference,retirementCalculate}=require('../portal/retirement-settlement.js');
+const {retirementDate,retirementAnniversary,retirementNormalDays,retirementReference,retirementCalculate,retirementDailyWage,retirementAllowance}=require('../portal/retirement-settlement.js');
 const check=(hire,last,statutory,fiscal,months)=>{
   const x=retirementReference(hire,last);
   assert.equal(x.statutory,statutory,hire+' '+last+' statutory');
@@ -38,4 +38,14 @@ assert.throws(()=>retirementReference('2023-02-29','2024-07-01'));
 assert.throws(()=>retirementCalculate({statutory:26,fiscal:19,balance:''}));
 assert.throws(()=>retirementCalculate({statutory:26,fiscal:19,balance:-1}));
 assert.throws(()=>retirementCalculate({statutory:26,fiscal:19,balance:1.23456}));
-console.log('RETIREMENT_SETTLEMENT_PASS: date boundaries, monthly grants, fiscal rounding, service cap, positive/negative gap, compensation, fractional balance and invalid inputs');
+assert.equal(retirementDailyWage('',true),null);
+assert.equal(retirementDailyWage('120000'),120000);
+for(const invalid of ['',0,-1,100.5,'abc',Infinity,100000001])assert.throws(()=>retirementDailyWage(invalid));
+assert.equal(retirementAllowance(10,120000),1200000);
+assert.equal(retirementAllowance(15.75,123456),1944432);
+assert.equal(retirementAllowance(0.25,100001),25001);
+assert.equal(retirementAllowance(0.0001,1),1);
+assert.equal(retirementAllowance(0,120000),0);
+assert.equal(retirementAllowance(20000,100000000),2000000000000);
+for(const invalid of [-1,1.23456,Infinity,20000.01])assert.throws(()=>retirementAllowance(invalid,120000));
+console.log('RETIREMENT_SETTLEMENT_PASS: daily wage and exact whole-won rounding;  date boundaries, monthly grants, fiscal rounding, service cap, positive/negative gap, compensation, fractional balance and invalid inputs');

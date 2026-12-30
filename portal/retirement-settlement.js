@@ -71,6 +71,86 @@ function retirementFormat(n,signed=false){
   if(n==null)return '미확인';
   return (signed&&n>0?'+':'')+Number(n).toLocaleString('ko-KR',{maximumFractionDigits:4})+'일';
 }
+// Daily pay is a manually verified whole-won input, never inferred from ERP pay.
+function retirementDailyWage(raw,optional=false){
+  if(raw==null||String(raw).trim()===''){if(optional)return null;throw Error('통상일급을 입력하세요.');}
+  const wage=Number(raw);
+  if(!Number.isSafeInteger(wage)||wage<1||wage>100000000)throw Error('통상일급은 1원 이상, 100,000,000원 이하의 정수로 입력하세요.');
+  return wage;
+}
+// The existing day calculation preserves up to four decimals. Multiply in
+// integer ten-thousandths of a won and round UP to avoid fractional won.
+function retirementAllowance(days,rawWage){
+  const wage=retirementDailyWage(rawWage);
+  if(!Number.isFinite(days)||days<0||days>20000||Math.abs(days-retirementRound(days))>1e-8)throw Error('최종 정산일수를 확인하세요.');
+  const units=BigInt(Math.round(days*10000))*BigInt(wage);
+  return Number((units+9999n)/10000n);
+}
+const retirementWon=n=>Number(n).toLocaleString('ko-KR',{maximumFractionDigits:0})+'원';
+const retirementLogoUrl=typeof document!=='undefined'&&document.currentScript?.src?new URL('daesung_logo.webp',document.currentScript.src).href:'daesung_logo.webp';
+function retirementSettlementReport(host,data){
+  const {employee,lastDate,issuedDate,confirmed,value,wage,allowance,referenceUsed}=data;
+  const sheet=add(host,'section');sheet.className='retirement-print-sheet';
+  const heading=add(sheet,'div');heading.className='retirement-print-heading';
+  const company=add(heading,'div');company.className='retirement-print-company';
+  const logo=add(company,'img');logo.src=retirementLogoUrl;logo.alt='';logo.width=590;logo.height=275;
+  add(company,'strong','(주)대성스틸');
+  const title=add(heading,'div');title.className='retirement-print-title';
+  add(title,'h1','퇴직 연차수당 정산서');
+  add(title,'p','산출일 '+issuedDate);
+  add(heading,'span',confirmed?'확인값 기준':'참고용 · 확정 전').className='retirement-print-state';
+  const identity=add(sheet,'div');identity.className='retirement-print-identity';
+  for(const [label,text] of [['사번',employee.employee_no],['성명',employee.name],['입사일',employee.hire_date],['퇴사일 (마지막 재직일)',lastDate]]){
+    const cell=add(identity,'div');add(cell,'span',label);add(cell,'strong',text||'—');
+  }
+  add(sheet,'h2','연차 정산 내역');
+  const dayTable=add(sheet,'table');dayTable.className='retirement-print-days';
+  const head=dayTable.createTHead().insertRow();add(head,'th','항목');add(head,'th','일수');
+  const tbody=dayTable.createTBody();
+  const days=n=>Number(n).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:4})+'일';
+  for(const [label,n,signed] of [['입사일 기준 누적연차',value.legal],['회계연도 기준 누적연차',value.company],['입사일 − 회계연도 차이',value.difference,true],['이미 별도 정산한 보전일수',value.prior],['추가 보전일수',value.supplement],['정산 기준일 잔여연차',value.remaining],['최종 정산일수 (잔여 + 추가 보전)',value.settlement]]){
+    const tr=tbody.insertRow();add(tr,'td',label);add(tr,'td',(signed&&n>0?'+':'')+days(n));
+    if(n===value.settlement&&label.startsWith('최종'))tr.className='retirement-print-total-days';
+  }
+  add(sheet,'h2','퇴직연차수당 산출');
+  const money=add(sheet,'div');money.className='retirement-print-money';
+  const row=add(money,'div');row.className='retirement-print-money-detail';
+  for(const [label,text] of [['최종 정산일수',days(value.settlement)],['통상일급 (수기 입력)',retirementWon(wage)]]){
+    const cell=add(row,'div');add(cell,'span',label);add(cell,'strong',text);
+  }
+  const total=add(money,'div');total.className='retirement-print-allowance';add(total,'span','퇴직연차수당');add(total,'strong',retirementWon(allowance));
+  add(money,'p',days(value.settlement)+' × '+retirementWon(wage)+' = '+retirementWon(allowance)+' (원 미만 올림)').className='retirement-print-equation';
+  const notes=add(sheet,'div');notes.className='retirement-print-notes';
+  if(!confirmed)add(notes,'p','참고용: 실제 누적일수·확인 여부 또는 퇴직일이 확정 요건을 충족하지 않아 지급 확정 자료가 아닙니다.');
+  if(referenceUsed)add(notes,'p','확인된 누적일수가 없는 항목은 월 개근·연 출근율 80% 이상을 가정한 자동 참고값을 반영했습니다.');
+  if(value.difference<0)add(notes,'p','회계연도 기준이 더 유리한 경우 차이를 잔여연차에서 차감하지 않는 기존 정산 방식입니다.');
+  add(notes,'p','입력된 통상일급과 정산일수를 기준으로 산출한 금액입니다. 과거 별도 미지급 수당 및 소멸·촉진의 유효성은 포함하지 않습니다.');
+  const signature=add(sheet,'div');signature.className='retirement-print-signature';
+  add(signature,'h2','본인 확인');
+  add(signature,'p','위 연차 정산내역 및 퇴직연차수당 산출 내용을 확인합니다.').className='retirement-print-confirm-text';
+  const sign=add(signature,'div');sign.className='retirement-print-sign-row';
+  add(sign,'span','확인일:　　　　 년　　 월　　 일');
+  const name=add(sign,'div');add(name,'span','성명: '+(employee.name||'')+'　');add(name,'span','(서명)').className='retirement-print-sign-line';
+  return sheet;
+}
+async function retirementPrint(origin,data){
+  if(!portalIsAdmin()||!origin.isConnected)return;
+  const host=origin.closest('#workspace');
+  if(!host||host.querySelector('.retirement-print-sheet'))return;
+  const sheet=retirementSettlementReport(host,data);sheet.classList.add('printMe');
+  const logo=sheet.querySelector('img');
+  try{
+    if(logo&&(!logo.complete||!logo.naturalWidth)){try{await logo.decode();}catch{logo.remove();}}
+    if(!origin.isConnected||!sheet.isConnected||!portalIsAdmin())return;
+    document.documentElement.classList.add('retirement-printing-root');
+    document.body.classList.add('printing','retirement-printing');
+    window.print();
+  }finally{
+    document.documentElement.classList.remove('retirement-printing-root');
+    document.body.classList.remove('printing','retirement-printing');
+    sheet.remove();
+  }
+}
 function retirementSettlementPanel(host,employees,today){
   if(!portalIsAdmin())throw Error('관리자만 접근할 수 있습니다.');
   const box=add(host,'section');box.className='retirement-panel';box.hidden=true;
@@ -114,6 +194,9 @@ function retirementSettlementPanel(host,employees,today){
   const fiscal=field('확인된 회계연도 기준 누적연차(일)','number',actualGrid);
   const remaining=field('정산 기준일 잔여연차(일)','number',actualGrid);
   const prior=field('이미 별도 정산한 보전일수(일)','number',actualGrid);
+  const wage=field('통상일급(원)','number',actualGrid);
+  wage.min='1';wage.max='100000000';wage.step='1';wage.inputMode='numeric';wage.placeholder='예: 120000';
+  add(wage.parentElement,'small','정산일수 × 통상일급 · 원 미만 올림').className='retirement-wage-hint';
   for(const input of [statutory,fiscal,remaining,prior]){input.min='0';input.max='10000';input.step='0.0001';input.inputMode='decimal';}
   prior.value='0';
   const checkLabel=add(verify,'label');checkLabel.className='retirement-confirm';
@@ -126,7 +209,7 @@ function retirementSettlementPanel(host,employees,today){
   let selected=null,estimate=null;
   function clearResult(){result.hidden=true;result.replaceChildren();status.textContent='';}
   function refreshReference(){
-    clearResult();checked.checked=false;statutory.value='';fiscal.value='';prior.value='0';
+    clearResult();checked.checked=false;statutory.value='';fiscal.value='';prior.value='0';wage.value='';
     remaining.value=last.value===(selected?.balance_as_of||today)&&selected?.balance!=null?String(selected.balance):'';
     detailHost.replaceChildren();estimate=null;legalRef.textContent=fiscalRef.textContent=diffRef.textContent='—';
     statutory.placeholder=fiscal.placeholder='확인값 입력';
@@ -157,6 +240,7 @@ function retirementSettlementPanel(host,employees,today){
   employee.onchange=()=>selectEmployee(employee.value);
   last.onchange=refreshReference;
   for(const input of [statutory,fiscal,remaining,prior])input.addEventListener('input',()=>{checked.checked=false;clearResult();});
+  wage.addEventListener('input',clearResult);
   checked.onchange=clearResult;
   form.onsubmit=e=>{
     e.preventDefault();clearResult();
@@ -167,6 +251,8 @@ function retirementSettlementPanel(host,employees,today){
       const b=retirementNumber(fiscal.value,'회계연도 누적연차',true);
       const value=retirementCalculate({statutory:a??estimate.statutory,fiscal:b??estimate.fiscal,balance:remaining.value,priorCompensation:prior.value});
       const confirmed=a!==null&&b!==null&&checked.checked&&last.value<=today;
+      const dailyWage=retirementDailyWage(wage.value,true);
+      const allowance=dailyWage===null?null:retirementAllowance(value.settlement,dailyWage);
       add(result,'h3',confirmed?'확인값 기준 최종 정산일수':'참고 정산일수 (관리자 확인 전)');
       const metrics=add(result,'div');metrics.className='retirement-metrics';
       metric(metrics,'정산 기준 잔여').textContent=retirementFormat(value.remaining);
@@ -174,10 +260,23 @@ function retirementSettlementPanel(host,employees,today){
       metric(metrics,'추가 보전일수').textContent=retirementFormat(value.supplement);
       metric(metrics,confirmed?'최종 정산일수':'예상 정산일수','retirement-total').textContent=retirementFormat(value.settlement);
       add(result,'p','잔여 '+retirementFormat(value.remaining)+' + 추가 보전 '+retirementFormat(value.supplement)+' = '+retirementFormat(value.settlement)).className='retirement-equation';
+      if(allowance!==null){
+        const money=add(result,'div');money.className='retirement-metrics retirement-money-result';
+        metric(money,'통상일급').textContent=retirementWon(dailyWage);
+        const amount=metric(money,confirmed?'퇴직연차수당':'예상 퇴직연차수당');
+        amount.className='retirement-allowance-amount';amount.textContent=retirementWon(allowance);
+        amount.parentElement.classList.add('retirement-money-total');
+        add(result,'p',retirementFormat(value.settlement)+' × '+retirementWon(dailyWage)+' = '+retirementWon(allowance)+' (원 미만 올림)').className='retirement-equation';
+      }else add(result,'p','통상일급을 입력하고 다시 계산하면 퇴직연차수당과 인쇄 / PDF 기능이 제공됩니다.').className='retirement-note';
       if(value.prior>0)add(result,'p','별도 기정산 보전 '+retirementFormat(value.prior)+'을 추가 보전액 산정에서 제외했습니다.').className='retirement-note';
       if(value.difference<0)add(result,'p','회계연도 기준이 더 유리하므로 차이를 잔여연차에서 빼지 않았습니다. 취업규칙에 별도 입사일 재산정 규정이 있다면 개별 확인하세요.').className='retirement-note';
       if(!confirmed)add(result,'p','실제 누적일수 입력과 확인 체크가 없거나 기준일이 미래인 경우 참고값입니다. 지급 확정에 사용하기 전에 관리자 확인이 필요합니다.').className='retirement-note';
-      add(result,'p','과거의 별도 미지급 연차수당, 임금 기준액 및 소멸·촉진의 유효성은 이 계산에 포함하지 않습니다.').className='retirement-note';
+      add(result,'p','과거의 별도 미지급 연차수당, 통상일급의 적정성 및 소멸·촉진의 유효성은 이 계산에 포함하지 않습니다.').className='retirement-note';
+      if(allowance!==null){
+        const printActions=add(result,'div');printActions.className='retirement-print-actions';
+        const snapshot={employee:{employee_no:selected.employee_no,name:selected.name,hire_date:selected.hire_date},lastDate:last.value,issuedDate:today,confirmed,value,wage:dailyWage,allowance,referenceUsed:a===null||b===null};
+        const printButton=button(printActions,'인쇄 / PDF',()=>retirementPrint(printButton,snapshot));printButton.className='alt retirement-print-button';
+      }
       result.hidden=false;
     }catch(err){status.textContent=err.message;}
   };
@@ -186,4 +285,4 @@ function retirementSettlementPanel(host,employees,today){
     selectEmployee(number);box.hidden=false;box.scrollIntoView({block:'start',behavior:'smooth'});
   };
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={retirementDate,retirementAnniversary,retirementNormalDays,retirementReference,retirementCalculate};
+if(typeof module!=='undefined'&&module.exports)module.exports={retirementDate,retirementAnniversary,retirementNormalDays,retirementReference,retirementCalculate,retirementDailyWage,retirementAllowance};

@@ -31,3 +31,55 @@
 .retirement-page-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:12px 0}
 .retirement-page-tools button{min-height:28px;padding:4px 10px;margin:0;font-size:12px;line-height:1.4;border-radius:4px}
 .retirement-page-content{min-width:0}
+
+/* Manual daily pay and settlement amount. Screen remains independent of the A4 sheet. */
+.retirement-wage-hint{font-size:11px;color:#53666a;line-height:1.4}
+.retirement-verify .retirement-confirm{display:flex;align-items:center;gap:7px;margin:10px 0 0}
+.retirement-verify .retirement-confirm input{height:16px;width:16px;min-height:0;margin:0;flex:0 0 16px}
+.retirement-money-result{grid-template-columns:repeat(2,minmax(0,1fr));max-width:600px;margin-top:12px}
+.retirement-money-total{background:#e4f2ed;border-color:#a3c8ba}
+.retirement-money-total strong{color:#16584c;overflow-wrap:anywhere}
+.retirement-print-actions{display:flex;justify-content:flex-end;margin:12px 0 0}
+.retirement-print-sheet{display:none}
+@page retirement-settlement-a4{size:A4 portrait;margin:12mm 12mm}
+@media print{
+ html.retirement-printing-root,body.retirement-printing{page:retirement-settlement-a4;background:#fff!important;margin:0!important;padding:0!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+ .retirement-printing .layout,.retirement-printing main,.retirement-printing #workspace,.retirement-printing #workspace .retirement-print-sheet{
+  display:block!important;width:100%!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;break-before:auto;break-after:auto
+ }
+ .retirement-printing #workspace .printMe::after{display:none!important;content:none!important}
+ .retirement-printing .retirement-print-sheet{color:#20353c;font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;print-color-adjust:exact;-webkit-print-color-adjust:exact;background:white;border:0}
+ .retirement-print-heading{display:grid;grid-template-columns:1fr 1.8fr 1fr;align-items:center;gap:10px;border-bottom:2px solid #18594e;padding:0 0 13px;margin:0 0 12px}
+ .retirement-print-company{display:flex;align-items:center;gap:6px;font-size:11px;min-width:0}
+ .retirement-print-company img{width:min(65px,43%);height:auto;object-fit:contain}
+ .retirement-print-company strong{font-size:11px;overflow-wrap:anywhere}
+ .retirement-print-title{text-align:center}
+ .retirement-print-sheet .retirement-print-title h1{font-size:24px;font-weight:500;margin:0;line-height:1.3}
+ .retirement-print-title p{color:#53666a;font-size:11px;margin:4px 0 0}
+ .retirement-print-state{justify-self:end;font-size:11px;font-weight:500;color:#27594f;text-align:right}
+ .retirement-print-identity{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#d2dddf;border:1px solid #d2dddf;margin:0 0 14px}
+ .retirement-print-identity>div{display:flex;justify-content:space-between;gap:8px;background:#fff;padding:7px 9px;min-width:0}
+ .retirement-print-identity span,.retirement-print-money-detail span{color:#53666a;font-size:11px}
+ .retirement-print-identity strong,.retirement-print-money-detail strong{font-weight:500;text-align:right;overflow-wrap:anywhere}
+ .retirement-print-sheet h2{font-size:15px;font-weight:500;margin:14px 0 6px;break-after:avoid}
+ .retirement-print-days{width:100%;border:1px solid #d2dddf;border-collapse:collapse;table-layout:fixed;margin:0}
+ .retirement-print-days th,.retirement-print-days td{padding:6px 9px;border-bottom:1px solid #dbe4e5;text-align:left;font-size:12px}
+ .retirement-print-days th{background:#eaf2ef;color:#345c53;font-weight:500}
+ .retirement-print-days th:last-child,.retirement-print-days td:last-child{width:29%;text-align:right}
+ .retirement-print-days .retirement-print-total-days td{background:#edf5f2;font-weight:500;color:#18594e}
+ .retirement-print-money{border:1px solid #cbdcd6;border-radius:4px;overflow:hidden}
+ .retirement-print-money-detail{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#dbe6e2}
+ .retirement-print-money-detail>div{display:flex;justify-content:space-between;align-items:center;gap:6px;background:#fff;padding:8px 9px}
+ .retirement-print-allowance{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#e4f1eb;color:#184b42;padding:10px 11px;font-weight:500}
+ .retirement-print-allowance strong{font-size:22px;font-weight:500}
+ .retirement-print-equation{font-size:11px;text-align:right;color:#3a6258;margin:0;padding:6px 9px}
+ .retirement-print-notes{margin:9px 0 14px;font-size:11px;color:#53666a}
+ .retirement-print-notes p{margin:3px 0}
+ .retirement-print-signature{border:1px solid #cbdbd6;padding:12px 13px 15px;margin-top:14px}
+ .retirement-print-sheet .retirement-print-signature h2{margin:0 0 8px}
+ .retirement-print-confirm-text{margin:0 0 22px}
+ .retirement-print-sign-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-height:36px}
+ .retirement-print-sign-row>div{display:flex;align-items:center;gap:6px}
+ .retirement-print-sign-line{display:inline-block;min-width:100px;min-height:26px;text-align:right;border-bottom:1px solid #93a5a6;color:#53666a}
+ .retirement-print-heading,.retirement-print-identity,.retirement-print-days tr,.retirement-print-money,.retirement-print-signature{break-inside:avoid;page-break-inside:avoid}
+}

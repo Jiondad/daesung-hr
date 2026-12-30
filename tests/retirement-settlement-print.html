@@ -1,0 +1,21 @@
+<!doctype html><html lang="ko" class="retirement-printing-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Retirement A4 print regression</title>
+<link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/retirement-settlement.css"></head>
+<body class="printing retirement-printing"><header><div class="brand">테스트 포털</div></header><div id="portalLayout" class="layout"><aside>메뉴</aside><main><p id="message"></p><div id="workspace"><section class="module"><h1>연차퇴직정산</h1><p>테스트용 목록 — 인쇄 제외</p></section></div></main></div>
+<script>function add(parent,tag,value){const el=document.createElement(tag);el.textContent=value||'';parent.append(el);return el;}</script>
+<script src="../portal/retirement-settlement.js"></script><script>
+const confirmed=!new URLSearchParams(location.search).has('reference');
+const value=retirementCalculate({statutory:26.5,fiscal:19.25,balance:3,priorCompensation:1});
+const wage=120001,allowance=retirementAllowance(value.settlement,wage);
+const sheet=retirementSettlementReport(document.getElementById('workspace'),{employee:{employee_no:'990001',name:'테스트 사원',hire_date:'2023-07-01'},lastDate:'2026-12-27',issuedDate:'2026-12-30',confirmed,value,wage,allowance,referenceUsed:!confirmed});sheet.classList.add('printMe');
+const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+try{
+ assert(sheet.querySelectorAll('.retirement-print-days tbody tr').length===7,'settlement details missing');
+ assert(sheet.querySelector('.retirement-print-allowance strong').textContent==='1,110,010원','allowance mismatch');
+ assert(sheet.querySelector('.retirement-print-total-days td:last-child').textContent==='9.25일','settlement days mismatch');
+ assert(sheet.querySelector('.retirement-print-signature').textContent.includes('본인 확인')&&sheet.querySelector('.retirement-print-sign-line'),'signature absent');
+ assert(sheet.querySelector('.retirement-print-state').textContent===(confirmed?'확인값 기준':'참고용 · 확정 전'),'report status missing');
+ const logo=sheet.querySelector('img');
+ const done=()=>{assert(logo.naturalWidth===590&&logo.naturalHeight===275,'logo missing');document.body.dataset.retirementPrint='PASS';};
+ if(logo.complete)done();else logo.addEventListener('load',done,{once:true});
+}catch(e){document.body.dataset.retirementPrint='FAIL';document.body.dataset.testError=e.message;}
+</script></body></html>
