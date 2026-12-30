@@ -291,23 +291,26 @@ function renderCertificateSheet(host,c,details={}){
   row([[career?'경력기간':'재직기간',certificateDateLabel(hire)+' ~ '+certificateDateLabel(end)+(retired?'':' (현재 재직 중)')]]);
   if(c.include_duties===true)row([['담당업무',c.duties]]);
   row([['용도 및 제출처',c.purpose]]);
-  const statement=add(root,'div');statement.className='certificate-statement';
+  const confirmation=add(root,'div');confirmation.className='certificate-confirmation';
+  const statement=add(confirmation,'div');statement.className='certificate-statement';
   add(statement,'p',career?'위 사람의 상기 경력사항이 사실임을 증명합니다.':'위 사람은 발급일 현재 당사에 재직하고 있음을 증명합니다.');
   const issueDate=add(statement,'p',certificateKoreanDate(issue));issueDate.className='certificate-date';
-  const issuer=add(root,'div');issuer.className='certificate-issuer';
+  const issuer=add(confirmation,'div');issuer.className='certificate-issuer';
   const name=add(issuer,'div');name.className='certificate-issuer-name';
   add(name,'strong',certificateCompanyProfile.name);add(name,'span','대표이사  '+certificateText(certificateCompanyProfile.representative));
   const seal=add(issuer,'div','직인');seal.className='certificate-seal';seal.setAttribute('aria-label','회사 직인 날인란');
   const company=add(root,'div');company.className='certificate-company';
   const companyLine=add(company,'div');companyLine.className='certificate-company-line';
-  add(companyLine,'span','사업자등록번호  '+certificateText(certificateCompanyProfile.businessNo));
-  add(companyLine,'span','대표전화  '+certificateText(certificateCompanyProfile.phone));
-  add(company,'p','회사 주소  '+certificateText(certificateCompanyProfile.address));
-  const issuerContact=add(company,'div');issuerContact.className='certificate-company-line certificate-issuer-contact';
-  add(issuerContact,'span','발급부서  '+certificateText(certificateCompanyProfile.issuerDepartment));
-  add(issuerContact,'span','담당자  '+certificateText(certificateCompanyProfile.issuerName));
-  add(issuerContact,'span','발급 문의  '+certificateText(certificateCompanyProfile.issuerPhone));
-  const ref=add(root,'div','문서 식별번호  '+certificateText(c.document_no));ref.className='certificate-reference';
+  const facts=['사업자등록번호 '+certificateText(certificateCompanyProfile.businessNo)];
+  if(certificateCompanyProfile.issuerDepartment)facts.push('발급부서 '+certificateCompanyProfile.issuerDepartment);
+  if(certificateCompanyProfile.issuerName)facts.push('담당자 '+certificateCompanyProfile.issuerName);
+  facts.push('대표전화 '+certificateText(certificateCompanyProfile.phone));
+  for(const fact of facts)add(companyLine,'span',fact);
+  if(certificateCompanyProfile.issuerPhone&&certificateCompanyProfile.issuerPhone!==certificateCompanyProfile.phone)
+    add(company,'p','발급 문의 '+certificateCompanyProfile.issuerPhone);
+  add(company,'p','회사 주소 '+certificateText(certificateCompanyProfile.address));
+  // Keep the full internal identifier attached to the document; do not repeat it on paper.
+  root.dataset.documentId=String(c.document_no||'');
   return root;
 }
 async function printApprovedCertificate(id,refresh){

@@ -34,6 +34,10 @@ async function go(){
  assert(root.scrollWidth<=root.clientWidth+2,'sheet overflow');
  assert(document.documentElement.scrollWidth<=innerWidth+2,'page overflow');
  assert(root.querySelector('img').naturalWidth>0,'logo not loaded');
+ assert(root.querySelector('.certificate-confirmation .certificate-issuer')&&root.querySelector('.certificate-company'),'issuer/footer structure missing');
+ assert(root.dataset.documentId===record.document_no&&!root.textContent.includes(record.document_no),'internal identifier repeated on document');
+ assert(!root.textContent.includes('담당자 —'),'empty contact field printed');
+ if(!full)assert(root.textContent.split(certificateCompanyProfile.phone).length===2,'duplicate telephone on document');
  document.querySelector('.certificate-print').click();await new Promise(r=>setTimeout(r,50));
  assert(printCalls===1&&!document.body.classList.contains('certificate-printing'),'print cleanup');
  if(!params.has('pdf')){document.querySelector('.certificate-tools .alt').click();await new Promise(r=>setTimeout(r,50));assert(refreshCount===1,'return action missing');}
