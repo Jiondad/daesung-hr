@@ -5,13 +5,26 @@
 <script>
 (async()=>{
  const assert=(condition,message)=>{if(!condition)throw Error(message)};
- let isAdmin=true;window.portalIsAdmin=()=>isAdmin;
+ let isAdmin=true;window.portalIsAdmin=()=>isAdmin;window.confirm=()=>true;
  const testToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
  const rows=[{employee_no:'990101',name:'테스트 직원',hire_date:'2023-07-01',as_of:'2023-07-01',opening:5,used:2,balance:3},{employee_no:'990102',name:'미등록 직원',hire_date:'2024-01-01',as_of:null,opening:null,used:null,balance:null}];
  const ledgerOnly=[{employee_no:'990104',name:'소수 테스트',hire_date:'2023-07-01',as_of:'2027-01-01',opening:'19.50',used:3.75,balance:15.75},{employee_no:'990105',name:'영 테스트',hire_date:'2023-07-01',as_of:'2027-01-01',opening:15.5,used:0,balance:15.5}];
  const retired={employee_no:'990103',name:'퇴사 테스트',hire_date:'2022-01-01',termination_date:'2026-03-01',last_work_date:'2026-03-01',balance_as_of:'2026-03-01',as_of:'2026-01-01',opening:15,used:5,balance:10};
- const requested=[];
- request=async(path)=>{requested.push(path);return path.includes('hr_retirement_settlement_summary')?[...rows,retired]:path.includes('hr_annual_leave_ledger')?[...rows,...ledgerOnly,retired]:path.includes('/employees?')?[...rows,...ledgerOnly,retired].map(e=>({employee_no:e.employee_no,department_id:null,termination_date:e.termination_date})):[];};
+ const requested=[];let savedRecord=null,writes=0;
+ request=async(path,options)=>{requested.push(path);
+  if(path.includes('hr_retirement_records'))return savedRecord?[savedRecord]:[];
+  if(path.includes('hr_retirement_record_save')){
+   writes++;const q=JSON.parse(options.body),i=q.p_input;
+   if(q.p_action==='draft'){
+    const v=retirementCalculate({statutory:i.statutory,fiscal:i.fiscal,balance:i.remaining,priorCompensation:i.prior});
+    savedRecord={...i,employee_no:q.p_employee_no,employee_name:retired.name,hire_date:retired.hire_date,status:'draft',revision:1,updated_at:'2026-12-30T00:00:00Z',updated_by:'관리자',difference:v.difference,supplement:v.supplement,settlement:v.settlement,allowance:retirementAllowance(v.settlement,i.wage)};
+   }else{
+    assert(q.p_expected_revision===savedRecord.revision,'revision required');
+    savedRecord={...savedRecord,status:'confirmed',revision:2,confirmed_at:'2026-12-30T00:00:00Z',confirmed_by:'관리자'};
+   }
+   return {result:'ok',record:savedRecord};
+  }
+  return path.includes('hr_retirement_settlement_summary')?[...rows,retired]:path.includes('hr_annual_leave_ledger')?[...rows,...ledgerOnly,retired]:path.includes('/employees?')?[...rows,...ledgerOnly,retired].map(e=>({employee_no:e.employee_no,department_id:null,termination_date:e.termination_date})):[];};
  window.employeeDepartments=async()=>[];
  window.employeeDepartmentLookup=()=>()=> '테스트팀';
  window.orderEmployeesByDepartment=employees=>employees;
@@ -64,14 +77,14 @@
  set('확인된 회계연도 기준 누적연차(일)','19');
  const check=document.querySelector('.retirement-confirm input');check.checked=true;check.dispatchEvent(new Event('change'));
  submit();
- assert(/확인값 기준 최종 정산일수/.test(output().textContent)&&/10일/.test(total()),'verified result');
+ assert(/확인값 기준 정산일수/.test(output().textContent)&&/10일/.test(total()),'verified result');
  assert(output().querySelector('.retirement-allowance-amount').textContent==='1,200,000원','confirmed allowance');
  window.print=()=>{
    const report=workspace.querySelector('.retirement-print-sheet');
-   assert(report.querySelector('.retirement-print-state').textContent==='확인값 기준','confirmed print status');
+   assert(report.querySelector('.retirement-print-state').textContent==='참고용 · 확정 전','verified calculation remains unconfirmed');
    assert(report.querySelector('.retirement-print-signature'),'confirmation section');prints++;
  };
- await output().querySelector('.retirement-print-button').onclick();assert(prints===2,'confirmed print action');
+ await output().querySelector('.retirement-print-button').onclick();assert(prints===2,'verified preview print action');
  set('통상일급(원)','-1');submit();assert(output().hidden,'invalid allowance input blocked');
  set('통상일급(원)','100001');set('정산 기준일 잔여연차(일)','3.25');submit();
  assert(output().querySelector('.retirement-allowance-amount').textContent==='1,025,011원','fractional day rounds upward');
@@ -106,6 +119,34 @@
  assert(field('정산 기준일 잔여연차(일)').value==='10','cutoff balance');
  assert(field('퇴직 기준 장부 잔여연차(일)').value==='10일','retirement balance');
  assert(field('통상일급(원)').value==='','wage not inherited by another employee');
+ set('확인된 입사일 기준 누적연차(일)','73');
+ set('확인된 회계연도 기준 누적연차(일)','73');
+ set('통상일급(원)','100000');
+ document.querySelector('.retirement-confirm input').checked=true;
+ document.querySelector('.retirement-confirm input').dispatchEvent(new Event('change'));
+ submit();
+ const action=label=>Array.from(output().querySelectorAll('button')).find(b=>b.textContent===label);
+ assert(writes===0&&action('정산확정').disabled,'calculation does not persist');
+ await action('임시저장').onclick();
+ assert(writes===1&&savedRecord.status==='draft'&&!action('정산확정').disabled,'draft persisted');
+ await retirementSettlements();
+ const savedTab=Array.from(document.querySelectorAll('.retirement-page-tools button')).find(b=>b.textContent.startsWith('저장 정산내역'));
+ assert(savedTab.textContent.includes('1건'),'saved records count');
+ document.querySelectorAll('.retirement-page-tools button')[1].click();await Promise.resolve();
+ document.querySelector('.retirement-row-button').click();await Promise.resolve();
+ assert(field('통상일급(원)').value==='100000','draft restored');
+ submit();assert(!action('정산확정').disabled,'reopened draft can be confirmed');
+ await action('정산확정').onclick();
+ assert(writes===2&&savedRecord.status==='confirmed'&&document.querySelector('.retirement-form').hidden,'confirmed snapshot and locked form');
+ assert(output().textContent.includes('확정 정산자료'),'confirmed result shown');
+ window.print=()=>{
+   const report=workspace.querySelector('.retirement-print-sheet');
+   assert(report.querySelector('.retirement-print-state').textContent==='정산확정','confirmed print status');
+   assert(report.textContent.includes('관리자'),'stored confirmation actor');prints++;
+ };
+ await output().querySelector('.retirement-print-button').onclick();
+ assert(prints===3,'confirmed record print');
+
  window.todaySeoul=()=>testToday;window.staffView='active';window.staffSearch='';let registeredArgs=null,masterArgs=null;
  window.rpc=async(name,args)=>{assert(name==='hr_register_retirement','registration RPC');registeredArgs=args;return 'registered';};
  window.master=async args=>{masterArgs=args;};
@@ -124,3 +165,4 @@
  document.body.dataset.retirementTest='PASS';
 })().catch(e=>{document.body.dataset.retirementTest='FAIL';document.body.dataset.testError=e.message;console.error(e)});
 </script></body></html>
+

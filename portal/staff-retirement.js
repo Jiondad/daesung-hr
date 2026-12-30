@@ -17,12 +17,13 @@ function validStaffRetirementDate(hire,date,today){
 }
 async function openStaffRetirement(host,number){
   if(!portalIsAdmin())throw Error('관리자 권한이 필요합니다.');
-  const rows=await rpc('hr_retirement_settlement_summary',{p_employee_no:number});
+  const [rows,saved]=await Promise.all([rpc('hr_retirement_settlement_summary',{p_employee_no:number}),rpc('hr_retirement_records',{})]);
+  if(!Array.isArray(saved))throw Error('저장된 정산자료를 조회하지 못했습니다.');
   if(!host.isConnected)return;
   if(!Array.isArray(rows)||rows.length!==1||rows[0].employee_no!==number)throw Error('퇴직정산 자료를 확인하지 못했습니다.');
   host.querySelector('.staff-retirement-panel-host')?.remove();
   const target=add(host,'div');target.className='staff-retirement-panel-host';
-  const open=retirementSettlementPanel(target,rows,todaySeoul());open(number);
+  const open=retirementSettlementPanel(target,rows,todaySeoul(),new Map(saved.map(r=>[r.employee_no,r])));open(number);
 }
 function editRetirementDate(host,employee){
   if(!portalIsAdmin())throw Error('관리자 권한이 필요합니다.');
@@ -68,3 +69,4 @@ function editRetirementDate(host,employee){
   box.scrollIntoView({block:'start',behavior:'smooth'});date.focus();
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={validStaffRetirementDate,staffRetirementMessages};
+

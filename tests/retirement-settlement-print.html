@@ -6,14 +6,14 @@
 const confirmed=!new URLSearchParams(location.search).has('reference');
 const value=retirementCalculate({statutory:26.5,fiscal:19.25,balance:3,priorCompensation:1});
 const wage=120001,allowance=retirementAllowance(value.settlement,wage);
-const sheet=retirementSettlementReport(document.getElementById('workspace'),{employee:{employee_no:'990001',name:'테스트 사원',hire_date:'2023-07-01'},lastDate:'2026-12-27',issuedDate:'2026-12-30',confirmed,value,wage,allowance,referenceUsed:!confirmed});sheet.classList.add('printMe');
+const sheet=retirementSettlementReport(document.getElementById('workspace'),{employee:{employee_no:'990001',name:'테스트 사원',hire_date:'2023-07-01'},lastDate:'2026-12-27',issuedDate:'2026-12-30',confirmed,value,wage,allowance,referenceUsed:!confirmed,record:confirmed?{confirmed_at:"2026-12-30T00:00:00Z",confirmed_by:"테스트 관리자"}:null});sheet.classList.add('printMe');
 const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
 try{
  assert(sheet.querySelectorAll('.retirement-print-days tbody tr').length===7,'settlement details missing');
  assert(sheet.querySelector('.retirement-print-allowance strong').textContent==='1,110,010원','allowance mismatch');
  assert(sheet.querySelector('.retirement-print-total-days td:last-child').textContent==='9.25일','settlement days mismatch');
  assert(sheet.querySelector('.retirement-print-signature').textContent.includes('본인 확인')&&sheet.querySelector('.retirement-print-sign-line'),'signature absent');
- assert(sheet.querySelector('.retirement-print-state').textContent===(confirmed?'확인값 기준':'참고용 · 확정 전'),'report status missing');
+ assert(sheet.querySelector('.retirement-print-state').textContent===(confirmed?'정산확정':'참고용 · 확정 전'),'report status missing');
  const logo=sheet.querySelector('img');
  const done=()=>{assert(logo.naturalWidth===590&&logo.naturalHeight===275,'logo missing');document.body.dataset.retirementPrint='PASS';};
  if(logo.complete)done();else logo.addEventListener('load',done,{once:true});
