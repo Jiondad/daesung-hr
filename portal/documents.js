@@ -235,7 +235,7 @@ function certificateKoreanDate(value){
   const iso=certificateIsoDate(value);if(!iso)return '—';
   const [y,m,d]=iso.split('-');return y+'년 '+Number(m)+'월 '+Number(d)+'일';
 }
-const certificateCompanyProfile={name:'주식회사 대성스틸',businessNo:null,representative:null,address:null,phone:null,issuerDepartment:null,issuerName:null,issuerPhone:null};
+const certificateCompanyProfile={name:'(주)대성스틸',businessNo:'125-81-34996',representative:'임영빈',address:'경기도 평택시 포승읍 포승공단순환로 373 (주)대성스틸',phone:'031-682-9102',issuerDepartment:'관리팀',issuerName:null,issuerPhone:'031-682-9102'};
 function certificateText(value){return value==null||String(value).trim()===''?'—':String(value).replace(/\s+/g,' ').trim();}
 function certificateNumber(c){
   const date=certificateIsoDate(c.approved_at).replaceAll('-','');
