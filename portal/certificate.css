@@ -149,3 +149,18 @@
  .certificate-sheet:has([data-long]) .certificate-statement .certificate-date{margin:5mm 0 4mm}
  .certificate-sheet:has([data-long]) .certificate-company{padding-top:3mm}
 }
+
+/* Personal certificate defaults are separate from password and approval settings. */
+.certificate-profile-section{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
+.certificate-profile-section h2{margin:0 0 10px}
+.certificate-profile-form{display:grid;grid-template-columns:minmax(145px,180px) minmax(0,1fr);gap:9px 12px;max-width:690px}
+.certificate-profile-form label{display:grid;min-width:0;margin:0;gap:4px}
+.certificate-profile-form input{width:100%;min-width:0;box-sizing:border-box}
+.certificate-profile-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;min-height:34px}
+.certificate-profile-actions button{margin:0;min-height:29px;padding:3px 12px;font-size:12px}
+.certificate-profile-status{flex:1;min-width:0;margin:0;font-size:12px}
+.certificate-profile-status[data-state="success"]{color:#146b54}
+.certificate-profile-status[data-state="error"]{color:#a53039}
+.certificate-profile-status[data-state="pending"]{color:var(--muted)}
+.certificate-profile-help{font-size:12px;color:var(--muted);margin:4px 0 0}
+@media screen and (max-width:600px){.certificate-profile-form{grid-template-columns:minmax(0,1fr)}.certificate-profile-section{margin-top:18px}}

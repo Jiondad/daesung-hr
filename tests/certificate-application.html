@@ -1,9 +1,10 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Certificate application regression</title>
 <link rel="stylesheet" href="../css/app.css"><link rel="stylesheet" href="../portal/portal.css"><link rel="stylesheet" href="../portal/document-list.css"><link rel="stylesheet" href="../portal/certificate.css">
 </head><body><header>포털</header><div class="layout"><aside>메뉴</aside><main><p id="message"></p><div id="workspace"></div></main></div>
-<script src="../portal/portal.js"></script><script src="../js/modules/date-range.js"></script><script src="../portal/documents.js"></script>
+<script src="../portal/portal.js"></script><script src="../js/modules/date-range.js"></script><script src="../portal/documents.js"></script><script src="../portal/settings.js"></script>
 <script>
-let portalSession={id:'fixture-owner',name:'가상 사원'},submitted=null,navigated=null,detailCalls=0;
+let portalSession={id:'fixture-owner',name:'가상 사원',employee_no:'000101'},submitted=null,navigated=null,detailCalls=0;
+let profile={birth_date:'1988-01-01',address:'이전 가상 주소'},profileSaves=0,profileReads=0;
 const application={birth_date:'1990-01-01',address:'가상 주소 1층',duties:'가상 직무',department_name:'가상 부서',position_name:'사원'};
 const doc={id:'fixture-id',kind:'재직증명서',category:'재직증명서',owner_name:'가상 사원',owner_no:'000101',work_dates:['2026-12-30'],description:'제출용',status:'진행',can_decide:true};
 request=async(path,opts={})=>{
@@ -11,6 +12,8 @@ request=async(path,opts={})=>{
  if(path.endsWith('/hr_my_approval_route'))return ['approver'];
  if(path.endsWith('/hr_organization'))return {employees:[{id:'approver',name:'가상 결재자'}]};
  if(path.endsWith('/hr_portal_documents'))return [];
+ if(path.endsWith('/hr_my_certificate_profile')){profileReads++;return profile.birth_date||profile.address?[{...profile}]:[];}
+ if(path.endsWith('/hr_save_my_certificate_profile')){profileSaves++;profile={birth_date:body.p_birth_date,address:body.p_address};return [{...profile}];}
  if(path.endsWith('/hr_submit_certificate')){submitted=body;return 'fixture-id';}
  if(path.endsWith('/hr_certificate_application')){if(body.p_id!=='fixture-id')throw Error('wrong detail id');detailCalls++;return [application];}
  throw Error('Unexpected request '+path);
@@ -19,18 +22,33 @@ async function portalNavigate(where){navigated=where;}
 function assert(v,msg){if(!v)throw Error(msg);}
 async function until(fn,stage){for(let i=0;i<70;i++){if(fn())return;await new Promise(r=>setTimeout(r,25));}throw Error(stage+': '+(document.getElementById('message').textContent||'timeout'));}
 async function go(){
+ await personalSettings();
+ await until(()=>document.querySelector('.certificate-profile-form button[type="submit"]:not(:disabled)'),'profile load');
+ let pf=document.querySelector('.certificate-profile-form');
+ assert(pf.elements.birth_date.value==='1988-01-01'&&pf.elements.address.value==='이전 가상 주소','stored profile not loaded');
+ pf.elements.birth_date.value='1989-02-03';pf.elements.address.value='등록한 가상 주소 2층';
+ pf.querySelector('button[type="submit"]').click();
+ await until(()=>profileSaves===1&&pf.querySelector('.certificate-profile-status').textContent.includes('저장되었습니다'),'profile save');
+ assert(profile.birth_date==='1989-02-03'&&profile.address==='등록한 가상 주소 2층','profile save payload mismatch');
+ await personalSettings();
+ await until(()=>document.querySelector('.certificate-profile-form button[type="submit"]:not(:disabled)'),'profile readback');
+ pf=document.querySelector('.certificate-profile-form');
+ assert(pf.elements.birth_date.value===profile.birth_date&&pf.elements.address.value===profile.address,'profile persisted readback failed');
+ assert(document.documentElement.scrollWidth<=innerWidth+2,'profile settings overflow');
  await certificateApply();
  const form=document.querySelector('.certificate-apply-form');
  assert(form&&form.elements.birth_date.required&&form.elements.address.required,'required input missing');
  assert(!form.elements.duties.required,'optional duty cannot be omitted');
  assert(form.elements.birth_date.type==='date','date type missing');
- assert(!form.checkValidity(),'blank details accepted');
+ assert(form.elements.birth_date.value===profile.birth_date&&form.elements.address.value===profile.address,'certificate defaults not auto-filled');
+ form.elements.birth_date.value='';form.elements.address.value='';assert(!form.checkValidity(),'blank details accepted');
  form.elements.birth_date.value=application.birth_date;form.elements.address.value=application.address;form.elements.duties.value=application.duties;form.elements.purpose.value='제출용';
  assert(form.checkValidity(),'valid details rejected');
  assert(document.documentElement.scrollWidth<=innerWidth+2,'application overflow');
  form.dispatchEvent(new Event('input',{bubbles:true}));const submitButton=form.querySelector('button:not([type])');assert(submitButton&&!submitButton.disabled,'submit disabled');submitButton.click();
  await until(()=>submitted&&navigated==='cert','submit');
  assert(submitted.p_birth_date===application.birth_date&&submitted.p_address===application.address&&submitted.p_duties===application.duties&&submitted.p_purpose==='제출용','submitted data lost');
+ assert(profileSaves===1&&profile.address==='등록한 가상 주소 2층'&&profile.birth_date==='1989-02-03','application-only edit changed account defaults');
  const p=panel('전자결재함');renderDocumentTable(p,[doc],async()=>{});
  const btn=p.querySelector('[data-document-action="details"]');assert(btn,'approval detail action absent');btn.click();
  await until(()=>document.querySelector('.certificate-detail-dialog[open]'),'detail open');
@@ -38,6 +56,11 @@ async function go(){
  assert(dialog.textContent.includes(application.address)&&dialog.textContent.includes(application.duties)&&dialog.textContent.includes('1990. 01. 01'),'approved reviewer details absent');
  assert(detailCalls===1,'unexpected detail request count');
  dialog.querySelector('button').click();await until(()=>!dialog.open,'detail close');
+ await personalSettings();
+ await until(()=>document.querySelector('.certificate-profile-form button[type="submit"]:not(:disabled)'),'clear profile load');
+ pf=document.querySelector('.certificate-profile-form');pf.elements.address.value='';pf.elements.birth_date.value='';pf.querySelector('button[type="submit"]').click();
+ await until(()=>profileSaves===2&&pf.querySelector('.certificate-profile-status').textContent.includes('삭제되었습니다'),'clear profile');
+ assert(!profile.address&&!profile.birth_date,'profile clear mismatch');
  document.body.dataset.certificateApplicationTest='PASS';
 }
 go().catch(e=>{document.body.dataset.certificateApplicationTest='FAIL';document.body.dataset.testError=e.message;});

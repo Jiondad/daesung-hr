@@ -168,4 +168,58 @@ async function personalSettings(){
       submit.disabled=false;[current,next,verify].forEach(x=>x.disabled=false);
     }
   };
+  void mountCertificateProfile(p);
+}
+
+async function mountCertificateProfile(parent){
+  const owner=portalSession?.id,version=epoch;
+  const section=add(parent,'section');section.className='certificate-profile-section';
+  add(section,'h2','제증명서 발급 정보');
+  const form=add(section,'form');form.className='certificate-profile-form';form.noValidate=true;
+  const birth=formField(form,'생년월일','input');
+  birth.name='birth_date';birth.type='date';birth.autocomplete='bday';birth.min='1900-01-01';birth.max=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+  const address=formField(form,'내 주소','input');
+  address.name='address';address.type='text';address.maxLength=300;address.autocomplete='street-address';address.placeholder='도로명 주소 및 상세주소';
+  const actions=add(form,'div');actions.className='certificate-profile-actions';
+  const status=add(actions,'p');status.className='certificate-profile-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+  const retry=add(actions,'button','다시 조회');retry.type='button';retry.className='alt';retry.hidden=true;
+  const save=add(actions,'button','저장');save.type='submit';
+  add(section,'p','등록한 정보는 제증명서 신청 시 자동 입력됩니다. 이후 수정하거나 비워 저장할 수 있습니다.').className='certificate-profile-help';
+  const alive=()=>section.isConnected&&portalSession?.id===owner&&epoch===version;
+  const setBusy=busy=>{birth.disabled=address.disabled=save.disabled=busy;};
+  const message=(value,kind)=>{status.textContent=value;status.dataset.state=kind;};
+  const render=profile=>{birth.value=profile?.birth_date||'';address.value=profile?.address||'';};
+  let ready=false;
+  async function load(){
+    ready=false;setBusy(true);retry.hidden=true;message('등록 정보를 불러오는 중입니다.','pending');
+    try{
+      const rows=await request('/rest/v1/rpc/hr_my_certificate_profile',{method:'POST',body:'{}'});
+      if(!alive())return;
+      if(!Array.isArray(rows))throw Error('Invalid profile response');
+      render(rows[0]);ready=true;message('','');setBusy(false);
+    }catch(e){
+      if(!alive())return;
+      message('등록 정보를 불러오지 못했습니다. 다시 조회해 주세요.','error');retry.hidden=false;
+    }
+  }
+  retry.onclick=load;
+  form.addEventListener('input',()=>{if(ready&&!save.disabled)message('','');});
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(!ready||save.disabled||!alive())return;
+    if(birth.validity.badInput||!birth.checkValidity()){
+      message('올바른 생년월일을 입력하세요.','error');birth.focus();return;
+    }
+    if(address.value.length>300){message('주소는 300자 이내로 입력하세요.','error');address.focus();return;}
+    const values={p_birth_date:birth.value||null,p_address:address.value.trim()||null};
+    setBusy(true);message('저장 중입니다.','pending');
+    try{
+      const rows=await request('/rest/v1/rpc/hr_save_my_certificate_profile',{method:'POST',body:JSON.stringify(values)});
+      if(!alive())return;
+      if(!Array.isArray(rows)||rows.length!==1)throw Error('Invalid save response');
+      render(rows[0]);message(rows[0].birth_date||rows[0].address?'저장되었습니다.':'등록 정보가 삭제되었습니다.','success');
+    }catch(e){if(alive())message('저장하지 못했습니다. 다시 시도해 주세요.','error');}
+    finally{if(alive())setBusy(false);}
+  };
+  await load();
 }

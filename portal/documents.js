@@ -165,8 +165,16 @@ async function certificateApply(){
   const address=formField(form,'주소','input');address.type='text';address.name='address';address.required=true;address.maxLength=300;address.autocomplete='street-address';address.parentElement.className='certificate-wide-field';address.placeholder='도로명 주소 및 상세주소';
   const duties=formField(form,'직무내용 (선택)','textarea');duties.name='duties';duties.rows=2;duties.maxLength=300;duties.parentElement.className='certificate-wide-field';duties.placeholder='담당 업무 · 제출처에서 요구하는 경우 입력';
   const reason=formField(form,'용도 및 제출처','textarea');reason.name='purpose';reason.parentElement.className='attendance-reason';reason.required=true;reason.maxLength=500;reason.rows=2;
+  let birthEdited=false,addressEdited=false;
+  birth.addEventListener('input',()=>{birthEdited=true;});address.addEventListener('input',()=>{addressEdited=true;});
+  const defaults=rpc('hr_my_certificate_profile').then(rows=>{
+    if(!p.isConnected||!Array.isArray(rows))return;
+    const profile=rows[0];
+    if(!birthEdited&&!birth.value&&profile?.birth_date)birth.value=profile.birth_date;
+    if(!addressEdited&&!address.value&&profile?.address)address.value=profile.address;
+  }).catch(()=>{/* Manual application entry remains available if the profile is unavailable. */});
   const routeHost=add(form,'div');routeHost.className='route-preview';add(routeHost,'strong','결재선');
-  const route=await routeDescription(routeHost);
+  const [route]=await Promise.all([routeDescription(routeHost),defaults]);
   button(routeHost,'결재선 편집',()=>approvalRouteEditor('cert'));
   const submit=add(form,'button','발급 신청');submit.disabled=!route.length;
   let key=crypto.randomUUID();form.oninput=()=>{key=crypto.randomUUID();};
