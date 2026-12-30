@@ -1,0 +1,6 @@
+.vendor-test-banner{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px;padding:8px 12px;background:#fff7df;color:#755a15;border:1px solid #ead6a0;border-radius:5px;font-size:12px}
+.vendor-test-banner strong{font-weight:600}.vendor-test-banner label{display:flex;align-items:center;gap:6px;margin-left:auto;white-space:nowrap}.vendor-test-banner label[hidden]{display:none}.vendor-test-banner select{width:auto;max-width:220px;font-size:12px;min-height:28px;padding:3px 7px;margin:0}.vendor-test-banner span{overflow-wrap:anywhere}
+#portalRestoreStatus{display:none} @media(max-width:760px){.vendor-test-banner label{width:100%;margin-left:0}.vendor-test-banner select{flex:1;min-width:0;max-width:none}.portal-brand .brand-title{font-size:12px}}
+@media print{.vendor-test-banner{display:none!important}body:after{content:'마이크로모스 테스트용 · 가상자료 · 발급 및 지급 불가'!important;position:fixed;top:0;right:0;color:#8b4513!important;font-size:8px;z-index:9999;display:block!important}}
+
+.vendor-json-preview{max-width:100%;max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}

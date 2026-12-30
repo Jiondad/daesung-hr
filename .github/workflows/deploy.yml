@@ -37,6 +37,8 @@ jobs:
           cp index.html _site/
           cp -R css portal vendor-test _site/
           cp js/modules/date-range.js _site/js/modules/
+          node scripts/build-vendor-home.js . _site/vendor-test
+          bash tests/vendor-full-browser.sh _site
           test ! -e _site/js/data/demo-roster.js
           touch _site/.nojekyll
           find _site/js _site/portal _site/vendor-test -name '*.js' -exec node --check {} \;
@@ -66,3 +68,4 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+
